@@ -18,6 +18,16 @@ struct HomeScreen: View {
                         }
                     }
                 }
+                Section {
+                    Image("Logo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 88, height: 88)
+                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .accessibilityLabel("Sprout logo")
+                        .frame(maxWidth: .infinity)
+                        .listRowBackground(Color.clear)
+                }
                 Section("Today") {
                     if let today = model.overview.today {
                         RoundRow(title: "Today's round", record: today.record, day: today.day)
