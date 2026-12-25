@@ -85,6 +85,10 @@ final class RoundScreenModel {
         }
     }
 
+    func report(_ question: Question, reason: QuestionReport.Reason) async throws {
+        try await source.send(QuestionReport(questionId: question.id, reason: reason))
+    }
+
     func moveOn() {
         guard case .playing(var play) = state else { return }
         play.moveOn()
