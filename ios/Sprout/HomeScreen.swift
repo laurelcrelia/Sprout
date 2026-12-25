@@ -36,9 +36,7 @@ struct HomeScreen: View {
                 }
                 if !model.overview.earlier.isEmpty {
                     Section("Earlier days") {
-                        ForEach(model.overview.earlier) { entry in
-                            RoundRow(title: entry.day.title, record: entry.record, day: entry.day)
-                        }
+                        EarlierDaysCalendar(overview: model.overview, today: Day(.now))
                     }
                 }
             }
