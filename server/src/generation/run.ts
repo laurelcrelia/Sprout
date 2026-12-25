@@ -65,7 +65,9 @@ async function pickArticle(
 ): Promise<string> {
   const saved = await store.randomUnusedArticle(topic.id);
   if (saved) return saved;
-  await store.addArticles(topic.id, await articles.titles(topic.articleList));
+  for (const list of topic.articleLists) {
+    await store.addArticles(topic.id, await articles.titles(list));
+  }
   const added = await store.randomUnusedArticle(topic.id);
   if (!added) throw new Error(`Every article about ${topic.id} has been used`);
   return added;
