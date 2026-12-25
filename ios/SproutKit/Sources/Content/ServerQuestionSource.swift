@@ -20,15 +20,16 @@ public struct ServerQuestionSource: QuestionSource {
         session = URLSession(configuration: configuration)
     }
 
-    public func latestQuestion() async throws -> Question {
+    public func round(for day: Day) async throws -> Round? {
         let (data, response) = try await session.data(
-            from: server.appending(path: "v1/questions/latest"))
-        return try Self.question(from: data, response: response)
+            from: server.appending(path: "v1/rounds/\(day.rawValue)"))
+        return try Self.round(from: data, response: response)
     }
 
-    static func question(from data: Data, response: URLResponse) throws -> Question {
+    static func round(from data: Data, response: URLResponse) throws -> Round? {
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if code == 404 { return nil }
         guard code == 200 else { throw UnexpectedStatus(code: code) }
-        return try JSONDecoder().decode(Question.self, from: data)
+        return try JSONDecoder().decode(Round.self, from: data)
     }
 }

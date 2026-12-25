@@ -13,6 +13,13 @@ public struct Question: Identifiable, Equatable, Sendable {
         case multipleChoice(MultipleChoice)
     }
 
+    /// The right answer in words, to show after a wrong one.
+    public var answer: String {
+        switch kind {
+        case .multipleChoice(let content): content.answer
+        }
+    }
+
     public struct Source: Decodable, Equatable, Sendable {
         public let title: String
         public let url: URL

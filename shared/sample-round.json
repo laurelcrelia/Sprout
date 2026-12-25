@@ -1,0 +1,105 @@
+{
+  "day": "2026-12-31",
+  "questions": [
+    {
+      "id": "round-1",
+      "type": "multiple_choice",
+      "topic": "history",
+      "prompt": "Which famous Moscow landmark appeared on the red box of the first Western release of Tetris?",
+      "content": {
+        "choices": [
+          "The Bolshoi Theatre",
+          "Saint Basil's Cathedral",
+          "The Ostankino Television Tower",
+          "The Kremlin's Spasskaya Tower"
+        ],
+        "answerIndex": 1
+      },
+      "explanation": "The game's American publisher wanted it to feel exotic, so the box leaned into a Russian look. Soviet folk music was added to the game too.",
+      "source": {
+        "title": "Tetris, Wikipedia",
+        "url": "https://en.wikipedia.org/wiki/Tetris"
+      }
+    },
+    {
+      "id": "round-2",
+      "type": "multiple_choice",
+      "topic": "geography",
+      "prompt": "Which country shares ownership of Hans Island with Canada after a decades-long dispute?",
+      "content": {
+        "choices": [
+          "Norway",
+          "Iceland",
+          "Denmark",
+          "United States"
+        ],
+        "answerIndex": 2
+      },
+      "explanation": "Hans Island lies in the Nares Strait, east of Ellesmere Island. Canada and Denmark disputed it for decades, and today they share it.",
+      "source": {
+        "title": "Arctic Archipelago, Wikipedia",
+        "url": "https://en.wikipedia.org/wiki/Arctic_Archipelago"
+      }
+    },
+    {
+      "id": "round-3",
+      "type": "multiple_choice",
+      "topic": "culture",
+      "prompt": "Which 1968 song gave reggae its name by being the first popular song to use the word?",
+      "content": {
+        "choices": [
+          "'Do the Reggay'",
+          "'Nanny Goat'",
+          "'Hold Me Tight'",
+          "'My Boy Lollipop'"
+        ],
+        "answerIndex": 0
+      },
+      "explanation": "Toots Hibbert said the word came to him one morning while he was playing with friends and singing a made-up line.",
+      "source": {
+        "title": "Reggae, Wikipedia",
+        "url": "https://en.wikipedia.org/wiki/Reggae"
+      }
+    },
+    {
+      "id": "round-4",
+      "type": "multiple_choice",
+      "topic": "everyday life",
+      "prompt": "In Spain, what do children who sing carols at a caroling party get in return?",
+      "content": {
+        "choices": [
+          "Candy canes",
+          "Wrapped presents",
+          "Gift cards",
+          "Tips"
+        ],
+        "answerIndex": 3
+      },
+      "explanation": "The tradition is called El Aguinaldo, and it is much like the English and American versions apart from the small tips.",
+      "source": {
+        "title": "Party, Wikipedia",
+        "url": "https://en.wikipedia.org/wiki/Party"
+      }
+    },
+    {
+      "id": "round-5",
+      "type": "multiple_choice",
+      "topic": "history",
+      "prompt": "Why did the ancient Pyu people, as described in Chinese records, wear silk cotton instead of real silk?",
+      "content": {
+        "choices": [
+          "Real silk was too expensive",
+          "So they would not have to kill silkworms",
+          "Silk cotton was warmer in the rain",
+          "Their priests forbade silk"
+        ],
+        "answerIndex": 1
+      },
+      "explanation": "Eighth-century Chinese records described the Pyu as a humane, peaceful people to whom war was almost unknown.",
+      "source": {
+        "title": "History of Myanmar, Wikipedia",
+        "url": "https://en.wikipedia.org/wiki/History_of_Myanmar"
+      }
+    }
+  ]
+}

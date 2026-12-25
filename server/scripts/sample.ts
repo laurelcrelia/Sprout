@@ -7,6 +7,7 @@ import { writeQuestions } from "../src/generation/run.ts";
 import { settings } from "../src/generation/settings.ts";
 import { Store } from "../src/generation/store.ts";
 import { Wikipedia } from "../src/generation/wikipedia.ts";
+import { planRounds } from "../src/rounds.ts";
 
 const TARGET = 30;
 const MAX_SPEND_USD = 0.3;
@@ -33,6 +34,8 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 3_000)); // Goes easy on Wikipedia.
     failuresInARow = outcome.startsWith("failed") ? failuresInARow + 1 : 0;
   }
+
+  await planRounds(env.DB); // So the app can play them.
 
   const questions = await env.DB.prepare(
     "SELECT * FROM questions WHERE run_id >= ? ORDER BY run_id",

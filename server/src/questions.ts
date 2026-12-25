@@ -9,7 +9,7 @@ export interface Question {
   source: { title: string; url: string };
 }
 
-interface QuestionRow {
+export interface QuestionRow {
   id: string;
   type: string;
   topic: string;
@@ -30,7 +30,7 @@ export async function latestQuestion(db: D1Database): Promise<Question | null> {
   return row && toQuestion(row);
 }
 
-function toQuestion(row: QuestionRow): Question {
+export function toQuestion(row: QuestionRow): Question {
   return {
     id: row.id,
     type: row.type,

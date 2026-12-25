@@ -24,7 +24,7 @@ Do this to try a change to the server before it goes online. You need [Node.js](
 
 ## Write real questions
 
-The server writes up to 10 questions a day with Claude, from Wikipedia articles, and checks each one before saving it. It needs a Claude API key from the [Claude Console](https://platform.claude.com). The key stays on your Mac or the server, never in the app or on GitHub.
+The server uses Claude to write about 5 questions a day, enough for one round, from Wikipedia articles, and checks each one before saving it. It needs a Claude API key from the [Claude Console](https://platform.claude.com). The key stays on your Mac or the server, never in the app or on GitHub.
 
 1. In Terminal, from this folder, run this and paste your key when asked. The key stays hidden as you paste it:
 
@@ -39,7 +39,7 @@ The server writes up to 10 questions a day with Claude, from Wikipedia articles,
    npm run sample
    ```
 
-   The questions, the rejected ones and the cost are in `server/sample.md`. With the server running on your Mac, the app shows the newest one.
+   The questions, the rejected ones and the cost are in `server/sample.md`. With the server running on your Mac, the app plays them as today's round.
 
 The model, the number of questions a day, the spending limit and the topics are in `server/src/generation/settings.ts`.
 
