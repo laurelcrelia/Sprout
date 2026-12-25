@@ -101,8 +101,8 @@ jobs:
           if [ "$count" = 0 ]; then
             gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" --silent \
               -f body="Blocked: Claude stopped without opening a pull request. If it had a question, it is in a comment above: answer it in a comment without mentioning Claude. Then move the card to Todo to try again. [Details of the run]($RUN_URL)."
-            # GitHub has no Blocked status for issues, so a label marks the card.
+            # GitHub has no Blocked status, so the board uses the Draft column for this, and a label says why.
             gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/labels" --silent -f 'labels[]=blocked'
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$ISSUE" --silent -f status="Backlog"
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$ISSUE" --silent -f status="Draft"
             exit 1 # show the run as failed
           fi
