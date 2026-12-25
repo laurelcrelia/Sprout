@@ -49,6 +49,8 @@ jobs:
               -f body="Not started: #$pr is already open for this issue. To change it, comment there and mention Claude."
           else
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$ISSUE" --silent -f status="In progress"
+            # Fails harmlessly when the issue isn't marked as blocked.
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$ISSUE/labels/blocked" --silent || true
           fi
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -65,6 +67,7 @@ jobs:
       - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         id: claude
         if: steps.existing.outputs.pr == ''
+        timeout-minutes: 38 # less than the job, so the last step can still mark the issue as blocked
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
@@ -97,7 +100,9 @@ jobs:
           count=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=all&head=$GITHUB_REPOSITORY_OWNER:$BRANCH" --jq length)
           if [ "$count" = 0 ]; then
             gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" --silent \
-              -f body="Claude stopped without opening a pull request. If it had a question, it is in a comment above. [Details of the run]($RUN_URL). Move the card to Todo to try again."
+              -f body="Blocked: Claude stopped without opening a pull request. If it had a question, it is in a comment above: answer it in a comment without mentioning Claude. Then move the card to Todo to try again. [Details of the run]($RUN_URL)."
+            # GitHub has no Blocked status for issues, so a label marks the card.
+            gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/labels" --silent -f 'labels[]=blocked'
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$ISSUE" --silent -f status="Backlog"
             exit 1 # show the run as failed
           fi
