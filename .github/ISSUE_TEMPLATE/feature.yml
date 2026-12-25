@@ -1,0 +1,25 @@
+name: Feature or task
+description: Something to add or change in Sprout
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What should change?
+      description: Describe it from the player's side, and why it matters.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: Things you could check yourself. Claude builds to this list.
+      placeholder: |
+        - [ ] After I answer, I see whether I was right
+        - [ ] I see a short story about the answer
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Optional. Things to leave out, issues that must be finished first, sketches or links.
