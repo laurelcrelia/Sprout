@@ -80,7 +80,7 @@ jobs:
             --permission-mode acceptEdits
             --model sonnet
             --max-turns 80
-            --allowedTools "Bash(npm ci),Bash(npm run check),Bash(npm test),Bash(swift test --package-path ios/SproutKit),Bash(swift test --package-path ios/SproutKit *),Bash(gh issue view *),Bash(gh issue comment ${{ github.event.issue.number }} *),Bash(git add *),Bash(git commit *),Bash(git push origin ${{ env.BRANCH }}),Bash(gh pr create *)"
+            --allowedTools "Bash(npm ci),Bash(npm run check),Bash(npm test),Bash(node ios/Scripts/make-app-icon.mjs),Bash(swift test --package-path ios/SproutKit),Bash(swift test --package-path ios/SproutKit *),Bash(gh issue view *),Bash(gh issue comment ${{ github.event.issue.number }} *),Bash(git add *),Bash(git commit *),Bash(git push origin ${{ env.BRANCH }}),Bash(gh pr create *)"
 
       - name: List the commands that were refused
         if: ${{ always() && steps.claude.outputs.execution_file != '' }}

@@ -13,6 +13,8 @@ An iPhone app that makes learning general knowledge fun: history, geography, cul
 
 `README.md` says how to run the app and the server together.
 
+The app icon's images are drawn by `ios/Scripts/make-app-icon.mjs`, using only what Node.js includes. Create it if it isn't there. Run it from the main folder, with no options: `node ios/Scripts/make-app-icon.mjs`. Claude's runs on GitHub may not run other `node` commands.
+
 ## Architecture
 
 The app must stay easy to expand, maintain and scale. No questions are built into the app: it gets them from the server.
