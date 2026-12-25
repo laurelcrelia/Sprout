@@ -1,12 +1,12 @@
-# Builds the iPhone app when a pull request changes it. Separate from checks.yml because
-# Mac time uses up GitHub's free minutes about ten times faster.
+# Builds the iPhone app when a pull request changes it. Mac time uses up GitHub's free minutes
+# about ten times faster, so a quick Linux job first looks at whether the app changed.
+#
+# Do not replace that job with a `paths:` filter. "build" is meant to be a required check: a
+# filtered workflow never reports, which blocks the merge, while a skipped job counts as passed.
 name: App
 
 on:
   pull_request:
-    paths:
-      - "ios/**"
-      - ".github/workflows/app.yml"
 
 permissions:
   contents: read
@@ -16,7 +16,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.diff.outputs.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # the pull request merged into main, and main itself to compare with
+      - id: diff
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- ios .github/workflows/app.yml; then
+            echo "app=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "app=true" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: changes
+    # Skip only on a clear "no". If the job above fails, build anyway.
+    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
     runs-on: xcode-27
     timeout-minutes: 15
     steps:
