@@ -6,7 +6,7 @@ import SwiftUI
 struct MapTapView: View {
     @State private var attempt: MapTapAttempt
     @State private var tapped: CLLocationCoordinate2D?
-    /// Starts on the whole world, so the opening view gives nothing away.
+    /// Starts as far out as the map goes, so the opening view gives nothing away.
     @State private var camera = MapCameraPosition.rect(.world)
 
     private let onAnswer: (Bool) -> Void
@@ -25,7 +25,8 @@ struct MapTapView: View {
         VStack(alignment: .leading, spacing: 12) {
             MapReader { proxy in
                 Map(position: $camera) {
-                    if let tapped {
+                    // When the answer is right, the two pins would cover each other.
+                    if let tapped, attempt.isCorrect != true {
                         Marker("Your answer", coordinate: tapped).tint(.red)
                     }
                     if attempt.isCorrect != nil {
@@ -39,7 +40,7 @@ struct MapTapView: View {
                     else { return }
                     tapped = coordinate
                     attempt.tap(latitude: coordinate.latitude, longitude: coordinate.longitude)
-                    withAnimation { camera = .rect(.around(coordinate, place)) }
+                    withAnimation { camera = .rect(.showing(place, and: coordinate)) }
                     if let isCorrect = attempt.isCorrect { onAnswer(isCorrect) }
                 }
             }
@@ -67,16 +68,17 @@ struct MapTapView: View {
 }
 
 extension MKMapRect {
-    /// Both places, with room around them for their names.
-    fileprivate static func around(
-        _ first: CLLocationCoordinate2D, _ second: CLLocationCoordinate2D
+    /// The right place and the player's answer, with room around them for their names.
+    /// Only the right place if the map can't zoom out far enough to show both.
+    fileprivate static func showing(
+        _ place: CLLocationCoordinate2D, and answer: CLLocationCoordinate2D
     ) -> MKMapRect {
-        let points = [MKMapPoint(first), MKMapPoint(second)]
-        let both = points.map { MKMapRect(origin: $0, size: MKMapSize()) }
-            .reduce(MKMapRect.null) { $0.union($1) }
-        // At least about 1,000 km wide, so that the surroundings help to recognise the place.
-        let margin = max(both.width, both.height) * 0.3
-        let least = MKMapSize.world.width / 40
-        return both.insetBy(dx: -max(margin, least), dy: -max(margin, least))
+        let right = MKMapRect(origin: MKMapPoint(place), size: MKMapSize())
+        let both = right.union(MKMapRect(origin: MKMapPoint(answer), size: MKMapSize()))
+        let widest = MKMapSize.world.width / 4
+        let shown = max(both.width, both.height) > widest ? right : both
+        // At least about 1,000 km on each side, so that the surroundings help to recognise the place.
+        let margin = max(max(shown.width, shown.height) * 0.3, MKMapSize.world.width / 40)
+        return shown.insetBy(dx: -margin, dy: -margin)
     }
 }
