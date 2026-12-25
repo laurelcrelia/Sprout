@@ -33,8 +33,19 @@ public struct ServerQuestionSource: QuestionSource {
         return try Self.round(from: data, response: response)
     }
 
-    public func practiceQuestions() async throws -> [Question] {
-        let (data, response) = try await session.data(from: server.appending(path: "v1/practice"))
+    public func practiceTopics() async throws -> [String] {
+        let (data, response) = try await session.data(from: server.appending(path: "v1/practice/topics"))
+        return try Self.practiceTopics(from: data, response: response)
+    }
+
+    public func practiceQuestions(topics: Set<String>) async throws -> [Question] {
+        var address = server.appending(path: "v1/practice")
+        if !topics.isEmpty {
+            address = address.appending(queryItems: [
+                URLQueryItem(name: "topics", value: topics.sorted().joined(separator: ","))
+            ])
+        }
+        let (data, response) = try await session.data(from: address)
         return try Self.practiceQuestions(from: data, response: response)
     }
 
@@ -65,6 +76,10 @@ public struct ServerQuestionSource: QuestionSource {
         try decode(PracticeQuestions.self, from: data, response: response).questions
     }
 
+    static func practiceTopics(from data: Data, response: URLResponse) throws -> [String] {
+        try decode(PracticeTopics.self, from: data, response: response).topics
+    }
+
     private static func decode<Value: Decodable>(
         _ type: Value.Type, from data: Data, response: URLResponse
     ) throws -> Value {
@@ -80,6 +95,10 @@ public struct ServerQuestionSource: QuestionSource {
 
 private struct RoundDays: Decodable {
     let days: [Day]
+}
+
+private struct PracticeTopics: Decodable {
+    let topics: [String]
 }
 
 private struct PracticeQuestions: Decodable {

@@ -3,7 +3,7 @@ import { writeQuestions } from "./generation/run.ts";
 import { settings } from "./generation/settings.ts";
 import { Store } from "./generation/store.ts";
 import { Wikipedia } from "./generation/wikipedia.ts";
-import { collectPracticeQuestions, practiceQuestions } from "./practice.ts";
+import { collectPracticeQuestions, practiceQuestions, practiceTopics } from "./practice.ts";
 import { latestQuestion } from "./questions.ts";
 import { REASONS, saveReport } from "./reports.ts";
 import { planRounds, roundDays, roundFor } from "./rounds.ts";
@@ -12,7 +12,7 @@ export default {
   async fetch(request, env): Promise<Response> {
     const { pathname, searchParams } = new URL(request.url);
     const day = pathname.match(/^\/v1\/rounds\/(\d{4}-\d{2}-\d{2})$/)?.[1];
-    const others = ["/v1/rounds", "/v1/practice", "/v1/questions/latest"];
+    const others = ["/v1/rounds", "/v1/practice", "/v1/practice/topics", "/v1/questions/latest"];
     if (pathname === "/v1/reports") {
       if (request.method !== "POST") return problem(405, "Method not allowed", { Allow: "POST" });
       const body = (await request.json().catch(() => null)) as { questionId?: unknown; reason?: unknown } | null;
@@ -36,8 +36,11 @@ export default {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(through)) return problem(400, "Add ?through=YYYY-MM-DD");
       return json({ days: await roundDays(env.DB, through) });
     }
+    if (pathname === "/v1/practice/topics") return json({ topics: await practiceTopics(env.DB) });
     if (pathname === "/v1/practice") {
-      const questions = await practiceQuestions(env.DB);
+      // Older versions of the app send no topics and get a mix of everything.
+      const topics = (searchParams.get("topics") ?? "").split(",").filter(Boolean);
+      const questions = await practiceQuestions(env.DB, topics);
       return questions.length > 0 ? json({ questions }) : problem(404, "No practice questions yet");
     }
     // Only the first version of the app uses this.
