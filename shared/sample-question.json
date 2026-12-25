@@ -1,0 +1,15 @@
+{
+  "id": "sample-1",
+  "type": "multiple_choice",
+  "topic": "geography",
+  "prompt": "The deepest lake in the world is in which country?",
+  "content": {
+    "choices": ["Tanzania", "Canada", "Russia", "United States"],
+    "answerIndex": 2
+  },
+  "explanation": "Lake Baikal in Siberia is about 1,700 metres deep. It is also the oldest lake in the world, at around 25 million years, and holds about a fifth of the world's unfrozen fresh water.",
+  "source": {
+    "title": "Lake Baikal, UNESCO World Heritage Centre",
+    "url": "https://whc.unesco.org/en/list/754"
+  }
+}

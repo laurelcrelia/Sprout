@@ -1,0 +1,31 @@
+# Builds the iPhone app when a pull request changes it. Separate from checks.yml because
+# Mac time uses up GitHub's free minutes about ten times faster.
+name: App
+
+on:
+  pull_request:
+    paths:
+      - "ios/**"
+      - ".github/workflows/app.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: >-
+          xcodebuild build -quiet
+          -project ios/Sprout.xcodeproj
+          -scheme Sprout
+          -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO

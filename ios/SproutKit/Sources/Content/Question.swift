@@ -1,0 +1,44 @@
+import Foundation
+
+public struct Question: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let topic: String
+    public let prompt: String
+    public let kind: Kind
+    public let explanation: String
+    public let source: Source
+
+    /// One case for each question type.
+    public enum Kind: Equatable, Sendable {
+        case multipleChoice(MultipleChoice)
+    }
+
+    public struct Source: Decodable, Equatable, Sendable {
+        public let title: String
+        public let url: URL
+    }
+}
+
+extension Question: Decodable {
+    private enum CodingKeys: CodingKey {
+        case id, type, topic, prompt, content, explanation, source
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        topic = try container.decode(String.self, forKey: .topic)
+        prompt = try container.decode(String.self, forKey: .prompt)
+        explanation = try container.decode(String.self, forKey: .explanation)
+        source = try container.decode(Source.self, forKey: .source)
+
+        let type = try container.decode(String.self, forKey: .type)
+        switch type {
+        case "multiple_choice":
+            kind = .multipleChoice(try container.decode(MultipleChoice.self, forKey: .content))
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .type, in: container, debugDescription: "Unknown question type \(type)")
+        }
+    }
+}

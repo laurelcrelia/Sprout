@@ -15,3 +15,9 @@ CLAUDE.local.md
 build/
 DerivedData/
 xcuserdata/
+
+# Server
+node_modules/
+.wrangler/
+server/worker-configuration.d.ts
+.dev.vars*

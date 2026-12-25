@@ -2,23 +2,35 @@
 
 An iPhone app that makes learning general knowledge fun: history, geography, culture, trivia and more. Laurel owns the product and approves every change.
 
-The app has not been built yet. Issue "Set up the iPhone app" creates it. Whoever does that issue adds the build and test commands here.
+## Layout and commands
+
+| Folder | What it is | Check it |
+|---|---|---|
+| `ios/Sprout` | The app's screens | On a Mac: `xcodebuild build -quiet -project ios/Sprout.xcodeproj -scheme Sprout -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO` |
+| `ios/SproutKit` | Content and quiz rules, no screens | `swift test --package-path ios/SproutKit` |
+| `server` | Sends questions to the app | In `server`: `npm ci`, then `npm run check` and `npm test` |
+| `shared` | An example of what the server sends, tested on both sides | |
+
+`README.md` says how to run the app and the server together.
 
 ## Architecture
 
-The app must stay easy to expand, maintain and scale. It is native SwiftUI, in four parts:
+The app must stay easy to expand, maintain and scale. No questions are built into the app: it gets them from the server.
 
-- **Content**: topics and questions, stored as data files. A new topic is a new file, not new code.
-- **Quiz rules**: picking questions, scoring, streaks. Each question type is its own piece.
-- **Progress**: what the player has done, saved on the phone.
-- **Screens**: what the player sees. No quiz rules here.
+- **Server**: Cloudflare Worker in TypeScript with a D1 database. It stores questions ahead of time and shares them between all players. Paid AI keys live only here, as secrets.
+- **Content** (`SproutKit`): what a question is and where it comes from.
+- **Quiz rules** (`SproutKit`): checking answers, scoring, streaks. Each question type is its own piece.
+- **Progress** (not built yet): what the player has done, saved on the phone.
+- **Screens** (`ios/Sprout`): native SwiftUI, what the player sees. No quiz rules here.
 
 Rules that keep it that way:
 
 - Content, Quiz rules and Progress must not import SwiftUI or UIKit, so their tests can run without an iPhone simulator.
-- Screens reach questions and progress only through protocols, so either can move online later.
+- Screens reach questions and progress only through protocols, so either can change where it is stored.
+- Players update the app late or never. Within `/v1/`, only add to what the server sends; never rename or remove. Update `shared/` with it.
+- Never edit a database migration that has been merged. Add a new one.
 - A change to the saved progress format must keep existing progress readable.
-- Ask Laurel before adding a third-party dependency, a server or accounts.
+- Ask Laurel before adding a third-party dependency, another online service or accounts.
 
 ## How work happens
 

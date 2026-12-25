@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sprout",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    // No database_id: Cloudflare creates the database on the first deploy.
+    { "binding": "DB", "database_name": "sprout", "migrations_dir": "migrations" }
+  ],
+  "observability": { "enabled": true }
+}
