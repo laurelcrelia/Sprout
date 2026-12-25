@@ -19,6 +19,10 @@ public struct FileProgressStore: ProgressStore {
         try read().rounds.first { $0.day == day }
     }
 
+    public func records() throws -> [RoundRecord] {
+        try read().rounds
+    }
+
     public func save(_ record: RoundRecord) throws {
         var contents = try readOrSetAside()
         contents.rounds.removeAll { $0.day == record.day }

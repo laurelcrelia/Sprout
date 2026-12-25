@@ -4,5 +4,7 @@ import Content
 public protocol ProgressStore: Sendable {
     /// `nil` if the player hasn't answered anything in that day's round.
     func record(for day: Day) throws -> RoundRecord?
+    /// Every day the player has answered something in.
+    func records() throws -> [RoundRecord]
     func save(_ record: RoundRecord) throws
 }

@@ -1,0 +1,54 @@
+import Content
+import Foundation
+import Observation
+import OSLog
+import PlayerProgress
+
+@MainActor @Observable
+final class HomeScreenModel {
+    private(set) var overview: RoundOverview
+    private(set) var isLoading = false
+    private(set) var couldNotLoad = false
+    private var days: [Day] = []
+    private let source: any QuestionSource
+    private let progress: any ProgressStore
+
+    init(source: any QuestionSource, progress: any ProgressStore) {
+        self.source = source
+        self.progress = progress
+        overview = RoundOverview(days: [], records: [], today: Day(.now))
+    }
+
+    func load() async {
+        showProgress()
+        guard !isLoading else { return }
+        isLoading = true
+        do {
+            days = try await source.roundDays(through: Day(.now))
+            couldNotLoad = false
+        } catch {
+            couldNotLoad = true
+        }
+        isLoading = false
+        showProgress()
+    }
+
+    /// Picks up what the player has just answered.
+    func showProgress() {
+        var records: [RoundRecord] = []
+        do {
+            records = try progress.records()
+        } catch {
+            Logger().error("Couldn't read progress: \(error)")
+        }
+        overview = RoundOverview(days: days, records: records, today: Day(.now))
+    }
+
+    func round(for day: Day) -> RoundScreenModel {
+        RoundScreenModel(day: day, source: source, progress: progress)
+    }
+
+    func practice() -> PracticeScreenModel {
+        PracticeScreenModel(source: source)
+    }
+}

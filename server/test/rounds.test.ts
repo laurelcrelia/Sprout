@@ -96,6 +96,23 @@ test("serves the newest earlier round when a day's own isn't ready", async () =>
   assert.equal((await get("2026-12-30")).status, 404);
 });
 
+test("lists the days that have a round, but not tomorrow's", async () => {
+  const list = (query: string) =>
+    worker.fetch(new Request(`https://sprout.test/v1/rounds${query}`) as any, platform.env as any);
+  assert.deepEqual(await (await list("?through=2026-12-31")).json(), { days: [] });
+
+  await saveTopics("history", "geography", "culture", "history", "geography");
+  await saveTopics("history", "geography", "culture", "history", "geography");
+  await planRounds(platform.env.DB, now);
+  assert.deepEqual(await (await list("?through=2026-12-31")).json(), { days: ["2026-12-31"] });
+  // The app's own tests decode this same file, so the two sides can't drift apart.
+  const shared = JSON.parse(
+    await readFile(new URL("../shared/sample-round-days.json", serverFolder), "utf8"),
+  );
+  assert.deepEqual(await (await list("?through=2027-01-01")).json(), shared);
+  assert.equal((await list("")).status, 400);
+});
+
 test("the schedule prepares rounds even without an AI key", async () => {
   mock.method(globalThis, "fetch", async () => Response.json({ response_code: 0, results: [] }));
   await saveTopics("history", "geography", "culture", "history", "geography");
