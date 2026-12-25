@@ -4,3 +4,6 @@ SPROUT_SERVER = https:/$()/sprout.sprout-quiz.workers.dev
 
 // To use the server running on your own Mac, remove the "//" in front of this line. Don't commit that.
 // SPROUT_SERVER = http:/$()/localhost:8787
+
+// Settings for your own Mac only, such as your signing team. Git ignores this file, and it may be missing.
+#include? "Local.xcconfig"

@@ -4,6 +4,7 @@
 *.p8
 *.p12
 *.mobileprovision
+ios/Config/Local.xcconfig
 
 # Personal Claude settings
 .claude/settings.local.json
