@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "wrangler d1 migrations apply DB --local && wrangler dev",
-    "deploy": "wrangler deploy && wrangler d1 migrations apply DB --remote",
+    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
     "sample": "wrangler d1 migrations apply DB --local && node scripts/sample.ts",
     "check": "wrangler types && tsc",
     "test": "node --test"

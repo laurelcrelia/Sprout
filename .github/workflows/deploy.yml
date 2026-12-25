@@ -1,0 +1,37 @@
+# Puts the server online after a pull request that changes it is merged.
+# Needs the repository secret CLOUDFLARE_API_TOKEN. README.md says how to create it.
+name: Deploy server
+
+on:
+  push:
+    branches: [main]
+    paths: [server/**, .github/workflows/deploy.yml]
+  workflow_dispatch: # the "Run workflow" button, to try again by hand
+
+permissions:
+  contents: read
+
+# One at a time, and never stop one halfway.
+concurrency:
+  group: deploy-server
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' # the button could pick another branch
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run deploy
+        env: # only this step can see the token
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

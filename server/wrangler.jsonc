@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "sprout",
+  "account_id": "318b7ca6830a750a3a2d756b7a5be22c", // not a secret
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "d1_databases": [

@@ -30,7 +30,7 @@ Rules that keep it that way:
 - Screens reach questions and progress only through protocols, so either can change where it is stored.
 - Players update the app late or never. Within `/v1/`, only add to what the server sends; never rename or remove. Update `shared/` with it.
 - Never raise the spending limit or change the AI model in `settings.ts` without asking Laurel.
-- Never edit a database migration that has been merged. Add a new one.
+- Never edit a database migration that has been merged. Add a new one. Merging to `main` puts the server online, migrations first, so each must also work with the server version before it.
 - A change to the saved progress format must keep existing progress readable.
 - Ask Laurel before adding a third-party dependency, another online service or accounts.
 
