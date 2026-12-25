@@ -4,9 +4,13 @@ An iPhone app that makes learning general knowledge fun.
 
 ## Try it on your Mac
 
-You need Xcode 27, from the App Store, and [Node.js](https://nodejs.org) 22.18 or later.
+You need Xcode 27, from the App Store. Open `ios/Sprout.xcodeproj`, pick an iPhone simulator at the top, and press the play button. The app gets its questions from the online server.
 
-1. **Start the server.** In Terminal, from this folder:
+## Run the server on your Mac
+
+Do this to try a change to the server before it goes online. You need [Node.js](https://nodejs.org) 22.18 or later.
+
+1. In Terminal, from this folder:
 
    ```
    cd server
@@ -16,9 +20,7 @@ You need Xcode 27, from the App Store, and [Node.js](https://nodejs.org) 22.18 o
 
    Leave that window open. The question appears at <http://localhost:8787/v1/questions/latest>.
 
-2. **Start the app.** Open `ios/Sprout.xcodeproj` in Xcode, pick an iPhone simulator at the top, and press the play button.
-
-To see the app without the server, stop it with Control-C and press "Try again" in the app.
+2. To make the app use it, switch the address in `ios/Config/Server.xcconfig`. The file says how.
 
 ## Write real questions
 
@@ -37,20 +39,16 @@ The server writes up to 10 questions a day with Claude, from Wikipedia articles,
    npm run sample
    ```
 
-   The questions, the rejected ones and the cost are in `server/sample.md`. The app now shows the newest one.
+   The questions, the rejected ones and the cost are in `server/sample.md`. With the server running on your Mac, the app shows the newest one.
 
 The model, the number of questions a day, the spending limit and the topics are in `server/src/generation/settings.ts`.
 
-## Put the server online
+## The online server
 
-You need a free [Cloudflare](https://dash.cloudflare.com/sign-up) account. In the `server` folder:
+It runs on [Cloudflare](https://dash.cloudflare.com) at <https://sprout.sprout-quiz.workers.dev/v1/questions/latest> and writes questions by itself every day. After a change to the server is merged, put it online from the `server` folder:
 
 ```
-npx wrangler login
 npm run deploy
-npx wrangler secret put ANTHROPIC_API_KEY
 ```
 
-The last command asks for your Claude API key and stores it as a secret. From then on, the server writes questions by itself every day.
-
-`npm run deploy` prints the server's address. Put that address in `ios/Config/Server.xcconfig`, and the app also works on a real iPhone.
+If Cloudflare asks you to sign in, run `npx wrangler login` first. To replace the Claude API key, run `npx wrangler secret put ANTHROPIC_API_KEY` and paste the new key.

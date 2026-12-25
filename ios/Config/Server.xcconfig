@@ -1,3 +1,6 @@
-// The address of the Sprout server. This one is the server running on your own Mac.
+// The address of the Sprout server that the app uses.
 // "$()" is needed because "//" starts a comment here.
-SPROUT_SERVER = http:/$()/localhost:8787
+SPROUT_SERVER = https:/$()/sprout.sprout-quiz.workers.dev
+
+// To use the server running on your own Mac, remove the "//" in front of this line. Don't commit that.
+// SPROUT_SERVER = http:/$()/localhost:8787
