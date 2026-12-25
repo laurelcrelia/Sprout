@@ -11,6 +11,8 @@ export interface ArticleSource {
   article(title: string): Promise<Article | null>;
 }
 
+const MAX_ATTEMPTS = 4;
+const MAX_WAIT_SECONDS = 60;
 const MIN_TEXT = 1_500;
 const MAX_TEXT = 12_000;
 /** Lists of links and books, which hold no facts to ask about. */
@@ -77,7 +79,21 @@ async function query(parameters: Record<string, string>): Promise<QueryResponse>
     redirects: "1",
     ...parameters,
   }).toString();
-  const response = await fetch(url, { headers: { "User-Agent": "SproutQuiz/0.1" } });
-  if (!response.ok) throw new Error(`Wikipedia answered ${response.status}`);
-  return response.json();
+  for (let attempt = 1; ; attempt++) {
+    const response = await fetch(url, { headers: { "User-Agent": "SproutQuiz/0.1" } });
+    if (response.ok) return response.json();
+    const busy = response.status === 429 || response.status === 503;
+    const seconds = secondsToWait(response.headers.get("Retry-After"), attempt);
+    if (!busy || attempt === MAX_ATTEMPTS || seconds > MAX_WAIT_SECONDS) {
+      throw new Error(`Wikipedia answered ${response.status}`);
+    }
+    await response.body?.cancel();
+    await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+  }
+}
+
+/** What Wikipedia asks for, or else 5, 10 and then 20 seconds. */
+function secondsToWait(retryAfter: string | null, attempt: number): number {
+  const asked = Number(retryAfter);
+  return asked > 0 ? asked : 5 * 2 ** (attempt - 1);
 }

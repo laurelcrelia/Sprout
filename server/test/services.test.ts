@@ -74,3 +74,28 @@ test("skips missing and very short articles", async () => {
   assert.equal(await new Wikipedia().article("A"), null);
   assert.equal(await new Wikipedia().article("B"), null);
 });
+
+test("waits as long as Wikipedia asks, then tries again", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const replies = [
+    new Response("", { status: 429, headers: { "Retry-After": "7" } }),
+    Response.json({ query: { pages: [{ title: "List", links: [{ title: "Asia" }] }] } }),
+  ];
+  const fetched = mock.method(globalThis, "fetch", async () => replies.shift()!);
+  const titles = new Wikipedia().titles("List");
+  await new Promise(setImmediate);
+  t.mock.timers.tick(6_999);
+  await new Promise(setImmediate);
+  assert.equal(fetched.mock.callCount(), 1);
+  t.mock.timers.tick(1);
+  assert.deepEqual(await titles, ["Asia"]);
+});
+
+test("gives up when Wikipedia asks for a long wait", async () => {
+  mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response("", { status: 429, headers: { "Retry-After": "3600" } }),
+  );
+  await assert.rejects(new Wikipedia().titles("List"), /429/);
+});

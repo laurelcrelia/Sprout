@@ -93,7 +93,7 @@ async function writeAndCheck(
     await store.earlierPrompts(topic),
   );
   const answered = drafts.filter((draft, index) => {
-    const reason = rejectionReason(draft.candidate, draft.quiz, verdicts[index]!);
+    const reason = rejectionReason(draft, verdicts[index]!, settings.minInterest);
     if (reason) rejected.push({ prompt: draft.candidate.prompt, reason });
     return !reason;
   });
@@ -103,7 +103,7 @@ async function writeAndCheck(
     article,
     answered.map(({ candidate }) => `${candidate.prompt} ${candidate.answer}. ${candidate.explanation}`),
   );
-  return answered.filter((draft, index) => {
+  const good = answered.filter((draft, index) => {
     if (!supported[index]) {
       rejected.push({
         prompt: draft.candidate.prompt,
@@ -112,16 +112,24 @@ async function writeAndCheck(
     }
     return supported[index];
   });
+  for (const extra of good.slice(settings.keptPerArticle)) {
+    rejected.push({ prompt: extra.candidate.prompt, reason: "is one too many from this article" });
+  }
+  return good.slice(0, settings.keptPerArticle);
 }
 
-function rejectionReason(candidate: Candidate, quiz: Quiz, verdict: Verdict): string | null {
+function rejectionReason(
+  { candidate, quiz }: { candidate: Candidate; quiz: Quiz },
+  verdict: Verdict,
+  minInterest: number,
+): string | null {
   if (verdict.pickedIndex === null || quiz.choices[verdict.pickedIndex] !== candidate.answer) {
     return "the checker didn't reach the same answer";
   }
   if (!verdict.clear) return "is unclear";
   if (!verdict.suitsAllAges) return "doesn't suit all ages";
   if (verdict.repeatsEarlierQuestion) return "repeats an earlier question";
-  if (!verdict.worthAsking) return "isn't worth asking";
+  if (verdict.interest < minInterest) return `isn't interesting enough (${verdict.interest} of 5)`;
   return null;
 }
 

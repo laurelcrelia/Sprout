@@ -29,7 +29,7 @@ const good: Candidate = {
 const approve: Verdict = {
   pickedIndex: 0,
   clear: true,
-  worthAsking: true,
+  interest: 5,
   suitsAllAges: true,
   repeatsEarlierQuestion: false,
 };
@@ -100,7 +100,7 @@ test("records what a run kept and cost, and uses the article up", async () => {
 const rejections: [string, Partial<Verdict>][] = [
   ["the checker picks another answer", { pickedIndex: null }],
   ["it is unclear", { clear: false }],
-  ["it isn't worth asking", { worthAsking: false }],
+  ["it is dull", { interest: 3 }],
   ["it doesn't suit all ages", { suitsAllAges: false }],
   ["it repeats an earlier question", { repeatsEarlierQuestion: true }],
 ];
@@ -120,6 +120,17 @@ test("rejects a question when the article doesn't support its explanation", asyn
   ai.supported = false;
   await run(ai);
   assert.equal((await rows("SELECT * FROM questions WHERE run_id IS NOT NULL")).length, 0);
+});
+
+test("keeps only a few questions from one article", async () => {
+  const ai = new FakeAI();
+  ai.candidates = ["Which food", "Which sweet food", "Which golden food"].map((start) => ({
+    ...good,
+    prompt: `${start} can keep for thousands of years?`,
+  }));
+  await run(ai);
+  const saved = await rows("SELECT * FROM questions WHERE run_id IS NOT NULL");
+  assert.equal(saved.length, settings.keptPerArticle);
 });
 
 test("tells the checker about earlier questions on the topic", async () => {

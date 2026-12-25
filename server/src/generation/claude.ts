@@ -13,7 +13,8 @@ export interface Verdict {
   /** The choice the checker picked without being told the answer, or `null` if none or several fit. */
   pickedIndex: number | null;
   clear: boolean;
-  worthAsking: boolean;
+  /** From 1 (dull) to 5 (you'd tell a friend). */
+  interest: number;
   suitsAllAges: boolean;
   repeatsEarlierQuestion: boolean;
 }
@@ -36,15 +37,16 @@ const prices: Record<string, { input: number; output: number }> = {
 const WRITER = `You write multiple-choice questions for Sprout, a friendly general knowledge app for curious adults. You are given a Wikipedia article.
 
 Write questions that:
-- teach something surprising, memorable or useful about the subject, not a minor detail
+- teach something people would enjoy telling a friend: a surprising origin, a striking comparison, a turning point, a strange but true detail
+- make sense to someone who has never studied the subject, so avoid academic terms, scholars' definitions, lists of dates and rules that differ from place to place
 - can be understood without having seen the article, so never say "according to the article"
 - have exactly one right answer, stated in the article
 - have wrong answers of the same kind and similar length as the right one, believable but clearly wrong to someone who knows
 - stay true for years, so avoid current office holders, populations, prices and records that are often broken
 - each test a different fact
-- suit players of all ages, so leave out sexual content and graphic violence
+- suit players of all ages, so leave out sexual content, graphic violence, gambling, alcohol and drugs
 
-The explanation is two or three short, warm sentences in your own words that tell the story behind the answer. Use only facts from the article. The quote is copied word for word from the article and proves the answer.
+The explanation is two or three short, warm sentences in your own words that tell the story behind the answer, with a concrete detail that isn't in the question. Use only facts from the article. The quote is copied word for word from the article and proves the answer.
 
 If the article can't support the number of questions asked for, write fewer.`;
 
@@ -52,8 +54,13 @@ const CHECKER = `You check quiz questions before they are published. You are giv
 
 - picked_index: the choice the article shows to be right, counting from 0. Use null if no choice or more than one choice could be right, or if the article doesn't settle it.
 - clear: false if the wording is ambiguous, relies on having seen the article, or gives the answer away.
-- worth_asking: false if it is a minor detail that a curious adult wouldn't care to learn, or could stop being true within a few years.
-- suits_all_ages: false if it has sexual content, graphic violence or anything a parent wouldn't want a child to read.
+- interest: how much a curious adult with no background in the subject would enjoy learning the answer. Most questions deserve 2 or 3.
+  5: they would tell a friend tonight. Example: which food can keep for thousands of years?
+  4: a memorable fact about something most people have heard of.
+  3: fine, but soon forgotten.
+  2: only of interest to people who study the subject. Example: what was an academic field called before?
+  1: dull, or likely to change or differ from place to place. Example: what is the minimum age to enter a casino?
+- suits_all_ages: false if it is about sexual content, graphic violence, gambling, alcohol or drugs, or anything a parent wouldn't want a child to read.
 - repeats_earlier_question: true if an earlier question, or one before it in this list, tests the same fact.
 
 Be strict. A rejected question costs nothing, but a wrong one misleads people.`;
@@ -98,14 +105,14 @@ const verdictsFormat = jsonSchemaOutputFormat({
         properties: {
           picked_index: { anyOf: [{ type: "integer" }, { type: "null" }] },
           clear: { type: "boolean" },
-          worth_asking: { type: "boolean" },
+          interest: { type: "integer", enum: [1, 2, 3, 4, 5] },
           suits_all_ages: { type: "boolean" },
           repeats_earlier_question: { type: "boolean" },
         },
         required: [
           "picked_index",
           "clear",
-          "worth_asking",
+          "interest",
           "suits_all_ages",
           "repeats_earlier_question",
         ],
@@ -176,7 +183,7 @@ export class Claude implements QuestionAI {
     return sameLength(verdicts, quizzes).map((verdict) => ({
       pickedIndex: verdict.picked_index,
       clear: verdict.clear,
-      worthAsking: verdict.worth_asking,
+      interest: verdict.interest,
       suitsAllAges: verdict.suits_all_ages,
       repeatsEarlierQuestion: verdict.repeats_earlier_question,
     }));

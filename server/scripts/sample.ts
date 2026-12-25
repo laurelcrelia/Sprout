@@ -30,6 +30,7 @@ try {
     const outcome = await writeQuestions({ store, articles: new Wikipedia(), ai, settings: limits });
     console.log(outcome);
     if (outcome === "enough for today" || outcome === "spending limit reached") break;
+    await new Promise((resolve) => setTimeout(resolve, 3_000)); // Goes easy on Wikipedia.
     failuresInARow = outcome.startsWith("failed") ? failuresInARow + 1 : 0;
   }
 

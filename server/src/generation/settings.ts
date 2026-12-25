@@ -4,6 +4,10 @@ export const settings = {
   /** About $0.90 a month at the very most. */
   dailySpendLimitUsd: 0.03,
   candidatesPerArticle: 3,
+  /** Keeps a day's questions varied. */
+  keptPerArticle: 2,
+  /** From 1 (dull) to 5 (you'd tell a friend). Questions rated lower are rejected. */
+  minInterest: 4,
 };
 
 export type Settings = typeof settings;
