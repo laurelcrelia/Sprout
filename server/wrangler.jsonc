@@ -4,8 +4,12 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "d1_databases": [
-    // No database_id: Cloudflare creates the database on the first deploy.
-    { "binding": "DB", "database_name": "sprout", "migrations_dir": "migrations" }
+    {
+      "binding": "DB",
+      "database_name": "sprout",
+      "database_id": "88faf0a8-80fd-461d-b73b-e178b554b196",
+      "migrations_dir": "migrations"
+    }
   ],
   // Hourly. Most runs do nothing once the day's questions are written.
   "triggers": { "crons": ["7 * * * *"] },
