@@ -15,7 +15,7 @@ struct PutInOrderView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(attempt.isChecked ? "The right order:" : "Use the arrows to put these in order, earliest or first at the top.")
+            Text(attempt.isChecked ? "Your order:" : "Use the arrows to put these in order, earliest or first at the top.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
@@ -33,27 +33,29 @@ struct PutInOrderView: View {
                                 .accessibilityLabel("In the wrong place")
                         }
                     } else {
-                        Button("Move up", systemImage: "arrow.up") {
+                        Button {
                             attempt.move(from: index, to: index - 1)
+                        } label: {
+                            arrow("Move up", "arrow.up")
                         }
                         .disabled(index == 0)
-                        Button("Move down", systemImage: "arrow.down") {
+                        Button {
                             attempt.move(from: index, to: index + 1)
+                        } label: {
+                            arrow("Move down", "arrow.down")
                         }
                         .disabled(index == attempt.order.count - 1)
                     }
                 }
                 .labelStyle(.iconOnly)
                 .font(.headline)
-                .padding()
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .frame(minHeight: 60)
                 .background(.quaternary, in: .rect(cornerRadius: 16))
             }
 
-            if attempt.isChecked {
-                if attempt.isCorrect == false {
-                    Text(attempt.question.answer).font(.subheadline)
-                }
-            } else {
+            if !attempt.isChecked {
                 Button("Check") {
                     attempt.check()
                     if let isCorrect = attempt.isCorrect { onAnswer(isCorrect) }
@@ -64,5 +66,12 @@ struct PutInOrderView: View {
         .sensoryFeedback(trigger: attempt.isCorrect) { _, isCorrect in
             isCorrect.map { $0 ? .success : .error }
         }
+    }
+
+    /// Big enough to tap easily.
+    private func arrow(_ title: String, _ image: String) -> some View {
+        Label(title, systemImage: image)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(.rect)
     }
 }
