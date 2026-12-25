@@ -21,6 +21,10 @@ struct QuestionView: View {
                 switch question.kind {
                 case .multipleChoice(let content):
                     MultipleChoiceView(content, onAnswer: onAnswer)
+                case .mapTap(let content):
+                    MapTapView(content, onAnswer: onAnswer)
+                case .putInOrder(let content):
+                    PutInOrderView(content, onAnswer: onAnswer)
                 }
                 story.id(StoryView.scrollID)
             }

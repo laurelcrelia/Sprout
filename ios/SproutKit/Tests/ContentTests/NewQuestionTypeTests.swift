@@ -1,0 +1,76 @@
+import Foundation
+import Testing
+
+@testable import Content
+
+private func decode(_ file: String) throws -> Question {
+    try JSONDecoder().decode(Question.self, from: Data(contentsOf: shared(file)))
+}
+
+@Test func readsAMapQuestion() throws {
+    let question = try decode("sample-map-question.json")
+    guard case .mapTap(let content) = question.kind else {
+        Issue.record("Expected map")
+        return
+    }
+    #expect(content.toleranceKm == 300)
+    #expect(question.answer == "Cairo")
+}
+
+@Test func readsAPutInOrderQuestion() throws {
+    let question = try decode("sample-order-question.json")
+    guard case .putInOrder(let content) = question.kind else {
+        Issue.record("Expected put in order")
+        return
+    }
+    #expect(content.items.count == 4)
+    #expect(question.answer.hasPrefix("Great Pyramid built → "))
+}
+
+@Test func rejectsAPlaceOffTheEarth() {
+    let json = """
+        {"id":"x","type":"map_tap","topic":"t","prompt":"?","explanation":"",
+         "content":{"placeName":"P","latitude":95,"longitude":0,"toleranceKm":10},
+         "source":{"title":"","url":"https://sprout.test"}}
+        """
+    #expect(throws: DecodingError.self) {
+        try JSONDecoder().decode(Question.self, from: Data(json.utf8))
+    }
+}
+
+@Test func rejectsDuplicateOrderItems() {
+    let json = """
+        {"id":"x","type":"put_in_order","topic":"t","prompt":"?","explanation":"",
+         "content":{"items":["A","A"]},
+         "source":{"title":"","url":"https://sprout.test"}}
+        """
+    #expect(throws: DecodingError.self) {
+        try JSONDecoder().decode(Question.self, from: Data(json.utf8))
+    }
+}
+
+@Test func distanceBetweenParisAndLondonIsAbout344Km() {
+    let paris = MapTap(placeName: "Paris", latitude: 48.8566, longitude: 2.3522, toleranceKm: 1)
+    let km = paris.distanceKm(latitude: 51.5074, longitude: -0.1278)
+    #expect(abs(km - 344) < 5)
+}
+
+@Test func skipsANewTypeAnOlderAppCannotRead() throws {
+    let round = """
+        {"questions":[
+          {"id":"a","type":"hologram","topic":"t","prompt":"?","explanation":"","content":{},
+           "source":{"title":"","url":"https://sprout.test"}},
+          {"id":"b","type":"put_in_order","topic":"t","prompt":"?","explanation":"",
+           "content":{"items":["A","B"]},"source":{"title":"","url":"https://sprout.test"}}]}
+        """
+    struct Wrapper: Decodable {
+        let questions: [Question]
+        init(from decoder: any Decoder) throws {
+            questions = try decoder.container(keyedBy: Keys.self)
+                .decodeReadableQuestions(forKey: .questions)
+        }
+        enum Keys: CodingKey { case questions }
+    }
+    let read = try JSONDecoder().decode(Wrapper.self, from: Data(round.utf8))
+    #expect(read.questions.map(\.id) == ["b"])
+}

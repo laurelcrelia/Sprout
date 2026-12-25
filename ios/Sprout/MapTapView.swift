@@ -1,0 +1,84 @@
+import Content
+import MapKit
+import QuizRules
+import SwiftUI
+
+struct MapTapView: View {
+    @State private var attempt: MapTapAttempt
+    @State private var tapped: CLLocationCoordinate2D?
+    /// Starts as far out as the map goes, so the opening view gives nothing away.
+    @State private var camera = MapCameraPosition.rect(.world)
+
+    private let onAnswer: (Bool) -> Void
+
+    init(_ question: MapTap, onAnswer: @escaping (Bool) -> Void) {
+        self.onAnswer = onAnswer
+        _attempt = State(initialValue: MapTapAttempt(question))
+    }
+
+    private var place: CLLocationCoordinate2D {
+        CLLocationCoordinate2D(
+            latitude: attempt.question.latitude, longitude: attempt.question.longitude)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            MapReader { proxy in
+                Map(position: $camera) {
+                    // When the answer is right, the two pins would cover each other.
+                    if let tapped, attempt.isCorrect != true {
+                        Marker("Your answer", coordinate: tapped).tint(.red)
+                    }
+                    if attempt.isCorrect != nil {
+                        Marker(attempt.question.placeName, coordinate: place).tint(.green)
+                    }
+                }
+                // Satellite pictures, because every other style has the names of places on it.
+                .mapStyle(.imagery)
+                .onTapGesture { point in
+                    guard attempt.isCorrect == nil, let coordinate = proxy.convert(point, from: .local)
+                    else { return }
+                    tapped = coordinate
+                    attempt.tap(latitude: coordinate.latitude, longitude: coordinate.longitude)
+                    withAnimation { camera = .rect(.showing(place, and: coordinate)) }
+                    if let isCorrect = attempt.isCorrect { onAnswer(isCorrect) }
+                }
+            }
+            .frame(height: 300)
+            .clipShape(.rect(cornerRadius: 16))
+            .accessibilityHint("Tap the map to answer")
+
+            if let distance = attempt.distanceKm {
+                Text(
+                    attempt.isCorrect == true
+                        ? "Right! You were \(Int(distance)) km away."
+                        : "\(Int(distance)) km away. It's \(attempt.question.placeName)."
+                )
+                .font(.headline)
+            } else {
+                Text("Tap where you think it is.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .sensoryFeedback(trigger: attempt.isCorrect) { _, isCorrect in
+            isCorrect.map { $0 ? .success : .error }
+        }
+    }
+}
+
+extension MKMapRect {
+    /// The right place and the player's answer, with room around them for their names.
+    /// Only the right place if the map can't zoom out far enough to show both.
+    fileprivate static func showing(
+        _ place: CLLocationCoordinate2D, and answer: CLLocationCoordinate2D
+    ) -> MKMapRect {
+        let right = MKMapRect(origin: MKMapPoint(place), size: MKMapSize())
+        let both = right.union(MKMapRect(origin: MKMapPoint(answer), size: MKMapSize()))
+        let widest = MKMapSize.world.width / 4
+        let shown = max(both.width, both.height) > widest ? right : both
+        // At least about 1,000 km on each side, so that the surroundings help to recognise the place.
+        let margin = max(max(shown.width, shown.height) * 0.3, MKMapSize.world.width / 40)
+        return shown.insetBy(dx: -margin, dy: -margin)
+    }
+}
