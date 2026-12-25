@@ -1,0 +1,89 @@
+import Content
+import Foundation
+
+/// One month of earlier days, laid out in weeks.
+public struct RoundCalendar: Equatable, Sendable {
+    public enum Status: Equatable, Sendable {
+        case finished
+        case started
+        case notPlayed
+        case noRound
+    }
+
+    public struct Cell: Equatable, Sendable, Identifiable {
+        public let day: Day
+        public let number: Int
+        /// `nil` for today and days after it, which aren't earlier days.
+        public let status: Status?
+
+        public var id: Day { day }
+        /// Only days with a round can be opened.
+        public var hasRound: Bool { status == .finished || status == .started || status == .notPlayed }
+    }
+
+    public let year: Int
+    public let month: Int
+    /// Each week has 7 places, Sunday first. `nil` is a place outside the month.
+    public let weeks: [[Cell?]]
+
+    /// The first of the month, for showing its name.
+    public var firstDay: Day { Day(rawValue: Self.raw(year, month, 1)) }
+
+    /// The months from the oldest earlier day to the month before today's, or today's if
+    /// it has earlier days. Newest first. Empty if there are no earlier days.
+    public static func months(for overview: RoundOverview, today: Day) -> [RoundCalendar] {
+        guard let oldest = overview.earlier.last?.day, let start = parts(of: oldest),
+            let end = parts(of: today)
+        else { return [] }
+        var result: [RoundCalendar] = []
+        var (year, month) = (start.year, start.month)
+        while (year, month) <= (end.year, end.month) {
+            result.append(RoundCalendar(year: year, month: month, overview: overview, today: today))
+            month += 1
+            if month > 12 { (year, month) = (year + 1, 1) }
+        }
+        return result.reversed()
+    }
+
+    public init(year: Int, month: Int, overview: RoundOverview, today: Day) {
+        self.year = year
+        self.month = month
+        let entries = Dictionary(overview.earlier.map { ($0.day, $0) }) { first, _ in first }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let first = calendar.date(from: DateComponents(year: year, month: month, day: 1))!
+        let length = calendar.range(of: .day, in: .month, for: first)!.count
+        let offset = calendar.component(.weekday, from: first) - 1
+
+        var places: [Cell?] = Array(repeating: nil, count: offset)
+        for number in 1...length {
+            let day = Day(rawValue: Self.raw(year, month, number))
+            let status: Status? =
+                day < today
+                ? Self.status(of: entries[day]) : nil
+            places.append(Cell(day: day, number: number, status: status))
+        }
+        while places.count % 7 != 0 { places.append(nil) }
+        weeks = stride(from: 0, to: places.count, by: 7).map { Array(places[$0..<$0 + 7]) }
+    }
+
+    private static func status(of entry: RoundOverview.Entry?) -> Status {
+        guard let entry else { return .noRound }
+        guard let record = entry.record else { return .notPlayed }
+        return record.isFinished ? .finished : .started
+    }
+
+    private static func raw(_ year: Int, _ month: Int, _ day: Int) -> String {
+        func padded(_ number: Int, _ length: Int) -> String {
+            let digits = String(number)
+            return String(repeating: "0", count: max(0, length - digits.count)) + digits
+        }
+        return "\(padded(year, 4))-\(padded(month, 2))-\(padded(day, 2))"
+    }
+
+    private static func parts(of day: Day) -> (year: Int, month: Int)? {
+        let parts = day.rawValue.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return (parts[0], parts[1])
+    }
+}
