@@ -38,6 +38,7 @@ Rules that keep it that way:
 
 - Every change starts from a GitHub issue and reaches `main` only through a pull request that Laurel merges. Never push to `main`, and never merge.
 - To work on an issue, follow `.claude/skills/work-issue/SKILL.md`.
+- Moving an issue to Todo starts Claude on it, and so does assigning a person to an issue in Backlog. Leave both to Laurel.
 - One issue per pull request. Suggest unrelated improvements as new issues.
 - New or changed rules need tests. Never skip or weaken a test to make it pass.
 - SwiftUI only builds on a Mac. If you are running on Linux, say in the pull request that the app itself was not built.
