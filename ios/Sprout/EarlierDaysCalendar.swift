@@ -99,6 +99,8 @@ struct EarlierDaysCalendar: View {
                     } icon: {
                         Image(systemName: cell.status.map(symbol) ?? "circle")
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(.rect)
                 }
                 .buttonStyle(.borderless)
             }
