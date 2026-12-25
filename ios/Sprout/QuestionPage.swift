@@ -33,8 +33,10 @@ struct QuestionPage: View {
             if let result {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(result ? "That's right!" : "Not quite")
+                        Label(result ? "That's right!" : "Not quite",
+                              systemImage: result ? "checkmark.circle.fill" : "xmark.circle.fill")
                             .font(.title3.bold())
+                            .foregroundStyle(result ? .green : .red)
                         if !result {
                             Text("The answer: \(question.answer)")
                         }
@@ -45,11 +47,22 @@ struct QuestionPage: View {
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
+                    // Blue after right and wrong alike, so it never looks like a verdict.
+                    .tint(.blue)
                     .controlSize(.large)
                 }
                 .padding(24)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.bar)
+                .background {
+                    ZStack {
+                        Rectangle().fill(.bar)
+                        Rectangle().fill((result ? Color.green : Color.red).opacity(0.15))
+                    }
+                    .overlay(alignment: .top) {
+                        Rectangle().fill(result ? Color.green : Color.red).frame(height: 3)
+                    }
+                    .ignoresSafeArea()
+                }
             }
         }
     }
