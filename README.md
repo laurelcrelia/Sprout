@@ -24,7 +24,7 @@ Do this to try a change to the server before it goes online. You need [Node.js](
 
 ## Write real questions
 
-The server uses Claude to write questions from Wikipedia articles, and checks each one before saving it. It writes until tomorrow's round is ready, which takes about 5 questions a day. It needs a Claude API key from the [Claude Console](https://platform.claude.com). The key stays on your Mac or the server, never in the app or on GitHub.
+The server uses Claude to write questions from Wikipedia articles, and checks each one before saving it. Some are guess-the-number questions, answered with a slider. It writes until tomorrow's round is ready, which takes about 5 questions a day. It needs a Claude API key from the [Claude Console](https://platform.claude.com). The key stays on your Mac or the server, never in the app or on GitHub.
 
 1. In Terminal, from this folder, run this and paste your key when asked. The key stays hidden as you paste it:
 

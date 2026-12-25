@@ -13,6 +13,7 @@ public struct Question: Identifiable, Equatable, Sendable {
         case multipleChoice(MultipleChoice)
         case mapTap(MapTap)
         case putInOrder(PutInOrder)
+        case numberGuess(NumberGuess)
     }
 
     /// The right answer in words, to show after a wrong one.
@@ -21,6 +22,7 @@ public struct Question: Identifiable, Equatable, Sendable {
         case .multipleChoice(let content): content.answer
         case .mapTap(let content): content.answer
         case .putInOrder(let content): content.answer
+        case .numberGuess(let content): content.answer
         }
     }
 
@@ -51,6 +53,8 @@ extension Question: Decodable {
             kind = .mapTap(try container.decode(MapTap.self, forKey: .content))
         case "put_in_order":
             kind = .putInOrder(try container.decode(PutInOrder.self, forKey: .content))
+        case "number_guess":
+            kind = .numberGuess(try container.decode(NumberGuess.self, forKey: .content))
         default:
             throw DecodingError.dataCorruptedError(
                 forKey: .type, in: container, debugDescription: "Unknown question type \(type)")

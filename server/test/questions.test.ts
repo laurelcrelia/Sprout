@@ -22,6 +22,28 @@ test("serves the sample question in the shape the app expects", async () => {
   assert.deepEqual(served, shared);
 });
 
+test("serves a guess-the-number question in the shape the app expects", async () => {
+  const shared = JSON.parse(
+    await readFile(new URL("../shared/sample-number-question.json", serverFolder), "utf8"),
+  );
+  await platform.env.DB.prepare(
+    `INSERT INTO questions (id, type, topic, prompt, content, explanation, source_title, source_url, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, '2999-01-01')`,
+  )
+    .bind(
+      shared.id,
+      shared.type,
+      shared.topic,
+      shared.prompt,
+      JSON.stringify(shared.content),
+      shared.explanation,
+      shared.source.title,
+      shared.source.url,
+    )
+    .run();
+  assert.deepEqual(await (await get("/v1/questions/latest")).json(), shared);
+});
+
 test("serves a newer question as soon as it is saved", async () => {
   await platform.env.DB.prepare(
     `INSERT INTO questions (id, type, topic, prompt, content, explanation, source_title, source_url, created_at)

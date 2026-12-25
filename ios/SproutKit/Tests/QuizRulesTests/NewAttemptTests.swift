@@ -12,6 +12,53 @@ private let cairo: MapTap = try! decode(
     #"{"placeName":"Cairo","latitude":30.0444,"longitude":31.2357,"toleranceKm":300}"#)
 private let order: PutInOrder = try! decode(#"{"items":["A","B","C"]}"#)
 
+private let everest: NumberGuess = try! decode(
+    #"{"unit":"metres","answer":8849,"min":0,"max":10000,"tolerance":500,"step":50}"#)
+
+@Test func closeGuessIsRight() {
+    var attempt = NumberGuessAttempt(everest)
+    #expect(attempt.isCorrect == nil)
+    attempt.setGuess(8500)
+    attempt.confirm()
+    #expect(attempt.isCorrect == true)
+    #expect(attempt.difference == 349)
+}
+
+@Test func farGuessIsWrong() {
+    var attempt = NumberGuessAttempt(everest)
+    attempt.setGuess(2000)
+    attempt.confirm()
+    #expect(attempt.isCorrect == false)
+    #expect(attempt.difference == 6849)
+}
+
+@Test func guessJustInsideToleranceIsRight() {
+    var attempt = NumberGuessAttempt(everest)
+    attempt.setGuess(8350)
+    attempt.confirm()
+    #expect(attempt.isCorrect == true)
+}
+
+@Test func guessSnapsToTheSliderAndStaysOnIt() {
+    var attempt = NumberGuessAttempt(everest)
+    #expect(attempt.guess == 5000)
+    attempt.setGuess(1234)
+    #expect(attempt.guess == 1250)
+    attempt.setGuess(99999)
+    #expect(attempt.guess == 10000)
+    attempt.setGuess(-5)
+    #expect(attempt.guess == 0)
+}
+
+@Test func cannotChangeTheGuessAfterConfirming() {
+    var attempt = NumberGuessAttempt(everest)
+    attempt.setGuess(2000)
+    attempt.confirm()
+    attempt.setGuess(8849)
+    #expect(attempt.guess == 2000)
+    #expect(attempt.isCorrect == false)
+}
+
 @Test func tapNearThePlaceIsRight() {
     var attempt = MapTapAttempt(cairo)
     #expect(attempt.isCorrect == nil)

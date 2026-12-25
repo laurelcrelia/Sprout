@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, beforeEach, test } from "node:test";
 import { type Candidate, findProblem } from "../src/generation/candidate.ts";
-import type { QuestionAI, Verdict } from "../src/generation/claude.ts";
+import type { QuestionAI, Quiz, Verdict } from "../src/generation/claude.ts";
 import { writeQuestions } from "../src/generation/run.ts";
 import { MAX_RUN_COST_USD, settings, topics } from "../src/generation/settings.ts";
 import { Store } from "../src/generation/store.ts";
@@ -26,8 +26,23 @@ const good: Candidate = {
   quote: "Sealed honey can keep for thousands of years",
 };
 
+const numberArticle: Article = {
+  ...article,
+  text: "Honey is made by bees. A hive can hold 50,000 bees in the summer.",
+};
+
+const counted: Candidate = {
+  prompt: "About how many bees can live in one hive in summer?",
+  answer: "50000",
+  wrongAnswers: [],
+  explanation: "A busy summer hive can hold around 50,000 bees, nearly all of them workers.",
+  quote: "A hive can hold 50,000 bees in the summer",
+  number: { value: 50000, min: 0, max: 100000, tolerance: 10000, unit: "bees" },
+};
+
 const approve: Verdict = {
   pickedIndex: 0,
+  pickedNumber: null,
   clear: true,
   interest: 5,
   inGoodTaste: true,
@@ -59,12 +74,14 @@ class FakeAI implements QuestionAI {
     if (this.failure) throw this.failure;
     return this.candidates;
   }
-  async answerBlind(_: Article, quizzes: { choices: string[] }[], earlierPrompts: string[]) {
+  async answerBlind(_: Article, quizzes: Quiz[], earlierPrompts: string[]) {
     this.costUsd += 0.001;
     this.earlierPrompts = earlierPrompts;
     return quizzes.map(({ choices }) => ({
       ...approve,
-      pickedIndex: choices.indexOf(good.answer),
+      // A number question has no choices. Its answer is the right one unless told otherwise.
+      pickedIndex: choices ? choices.indexOf(good.answer) : null,
+      pickedNumber: choices ? null : counted.number!.value,
       ...this.verdict,
     }));
   }
@@ -87,6 +104,41 @@ test("saves a question that passes every check, with its source", async () => {
   assert.equal(content.choices.length, 4);
   assert.equal(saved.source_url, article.url);
   assert.equal(saved.type, "multiple_choice");
+});
+
+const numberRun = async (change: Partial<Verdict> = {}, candidate: Candidate = counted) => {
+  const ai = new FakeAI();
+  ai.candidates = [candidate];
+  ai.verdict = change;
+  const articles = new FakeArticles();
+  articles.found = numberArticle;
+  await run(ai, articles);
+  return rows("SELECT * FROM questions WHERE run_id IS NOT NULL");
+};
+
+test("saves a guess-the-number question with its slider and tolerance", async () => {
+  const [saved] = await numberRun();
+  assert.equal(saved.type, "number_guess");
+  assert.deepEqual(JSON.parse(saved.content), {
+    unit: "bees",
+    answer: 50000,
+    min: 0,
+    max: 100000,
+    tolerance: 10000,
+    step: 100,
+  });
+  assert.equal(saved.source_url, article.url);
+});
+
+test("rejects a number question when the checker's number is too far off", async () => {
+  assert.equal((await numberRun({ pickedNumber: 20000 })).length, 0);
+  assert.equal((await numberRun({ pickedNumber: null })).length, 0);
+  assert.equal((await numberRun({ pickedNumber: 55000 })).length, 1);
+});
+
+test("rejects a number question that fails the other checks", async () => {
+  assert.equal((await numberRun({ clear: false })).length, 0);
+  assert.equal((await numberRun({ interest: 1 })).length, 0);
 });
 
 test("records what a run kept and cost, and uses the article up", async () => {
@@ -212,6 +264,26 @@ test("accepts a sound candidate", () => assert.equal(findProblem(good, article),
 for (const [problem, change] of problems) {
   test(`finds a candidate that ${problem}`, () => {
     assert.equal(findProblem({ ...good, ...change }, article), problem);
+  });
+}
+
+const numberProblems: [string, Partial<Candidate["number"] & object>, Partial<Candidate>][] = [
+  ["has an answer off the slider", { value: 150000 }, {}],
+  ["needs whole numbers", { value: 50000.5 }, {}],
+  ["has a bad tolerance", { tolerance: 60000 }, {}],
+  ["has a bad tolerance", { tolerance: 0 }, {}],
+  ["has a tolerance smaller than a notch of the slider", { min: 0, max: 1_000_000, tolerance: 5 }, {}],
+  ["gives away the answer", {}, { prompt: "Can a hive hold 50000 bees in summer?" }],
+  ["quotes words without the number", {}, { quote: "Honey is made by bees. A hive can" }],
+  ["has an explanation of a bad length", {}, { explanation: "Lots." }],
+];
+test("accepts a sound number question", () => {
+  assert.equal(findProblem(counted, numberArticle), null);
+});
+for (const [problem, number, change] of numberProblems) {
+  test(`finds a number question that ${problem}`, () => {
+    const candidate = { ...counted, ...change, number: { ...counted.number!, ...number } };
+    assert.equal(findProblem(candidate, numberArticle), problem);
   });
 }
 

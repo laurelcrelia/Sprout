@@ -126,7 +126,15 @@ function rejectionReason(
   verdict: Verdict,
   minInterest: number,
 ): string | null {
-  if (verdict.pickedIndex === null || quiz.choices[verdict.pickedIndex] !== candidate.answer) {
+  if (candidate.number) {
+    const { value, tolerance } = candidate.number;
+    if (verdict.pickedNumber === null || Math.abs(verdict.pickedNumber - value) > tolerance) {
+      return "the checker didn't reach the same answer";
+    }
+  } else if (
+    verdict.pickedIndex === null ||
+    quiz.choices?.[verdict.pickedIndex] !== candidate.answer
+  ) {
     return "the checker didn't reach the same answer";
   }
   if (!verdict.clear) return "is unclear";
@@ -138,6 +146,10 @@ function rejectionReason(
 
 /** Puts the answer in a random place among the choices. */
 function toQuiz(candidate: Candidate): Quiz {
+  if (candidate.number) {
+    const { min, max, unit } = candidate.number;
+    return { prompt: candidate.prompt, slider: { min, max, unit } };
+  }
   const choices = [...candidate.wrongAnswers];
   choices.splice(Math.floor(Math.random() * (choices.length + 1)), 0, candidate.answer);
   return { prompt: candidate.prompt, choices };
