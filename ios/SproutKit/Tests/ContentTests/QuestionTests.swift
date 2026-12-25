@@ -20,7 +20,8 @@ private func sampleReplacing(_ old: String, with new: String) -> Data {
         Issue.record("Expected multiple choice")
         return
     }
-    #expect(content.choices[content.answerIndex] == "Russia")
+    #expect(content.choices.count == 4)
+    #expect(question.answer == "Russia")
 }
 
 @Test func rejectsQuestionTypesItDoesNotKnow() {

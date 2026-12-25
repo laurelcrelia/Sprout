@@ -1,6 +1,8 @@
 public struct MultipleChoice: Equatable, Sendable {
     public let choices: [String]
     public let answerIndex: Int
+
+    public var answer: String { choices[answerIndex] }
 }
 
 extension MultipleChoice: Decodable {

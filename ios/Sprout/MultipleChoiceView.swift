@@ -33,20 +33,10 @@ struct MultipleChoiceView: View {
                 .buttonStyle(.plain)
                 .disabled(attempt.chosenIndex != nil)
             }
-
-            if let isCorrect = attempt.isCorrect {
-                Text(isCorrect ? "That's right!" : "Not quite. It's \(answer).")
-                    .font(.title3.bold())
-                    .padding(.top, 12)
-            }
         }
         .sensoryFeedback(trigger: attempt.isCorrect) { _, isCorrect in
             isCorrect.map { $0 ? .success : .error }
         }
-    }
-
-    private var answer: String {
-        attempt.question.choices[attempt.question.answerIndex]
     }
 
     @ViewBuilder

@@ -59,20 +59,13 @@ private struct PlayingView: View {
                         .foregroundStyle(.secondary)
                 }
                 .padding([.horizontal, .top], 24)
-                QuestionView(question: question) { model.answer(correctly: $0) }
-                    .id(question.id)
-            }
-            .safeAreaInset(edge: .bottom) {
-                if play.isCurrentAnswered {
-                    Button {
-                        model.moveOn()
-                    } label: {
-                        Text(play.isLastQuestion ? "See your result" : "Next question")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .padding(24)
+                QuestionPage(
+                    question: question, result: play.results[question.id],
+                    nextTitle: play.isLastQuestion ? "See your result" : "Next question"
+                ) {
+                    model.answer(correctly: $0)
+                } onNext: {
+                    model.moveOn()
                 }
             }
         }
