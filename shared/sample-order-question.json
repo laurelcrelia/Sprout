@@ -1,0 +1,14 @@
+{
+  "id": "sample-order-1",
+  "type": "put_in_order",
+  "topic": "history",
+  "prompt": "Put these in order, earliest first.",
+  "content": {
+    "items": ["Great Pyramid built", "Fall of Rome in the West", "Printing press in Europe", "First Moon landing"]
+  },
+  "explanation": "The Great Pyramid was finished around 2560 BC, Rome's western empire ended in 476, Gutenberg's press dates to about 1450, and Apollo 11 landed in 1969.",
+  "source": {
+    "title": "Timeline of world history, Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Timeline_of_world_history"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "sample-map-1",
+  "type": "map_tap",
+  "topic": "geography",
+  "prompt": "Tap the city of Cairo.",
+  "content": {
+    "placeName": "Cairo",
+    "latitude": 30.0444,
+    "longitude": 31.2357,
+    "toleranceKm": 300
+  },
+  "explanation": "Cairo sits on the River Nile, just south of where the river fans out into its delta.",
+  "source": {
+    "title": "Cairo, Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Cairo"
+  }
+}
