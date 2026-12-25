@@ -14,10 +14,14 @@ export interface Round {
 /**
  * Prepares today's and tomorrow's rounds from questions that no round has used, oldest first.
  * Tomorrow's is needed early because the day starts up to 14 hours sooner in some time zones.
+ * Returns whether both are ready. Until they are, more questions are needed.
  */
-export async function planRounds(db: D1Database, now = new Date()): Promise<void> {
+export async function planRounds(db: D1Database, now = new Date()): Promise<boolean> {
   const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-  for (const date of [now, tomorrow]) await planRound(db, date.toISOString().slice(0, 10));
+  const days = [now, tomorrow].map((date) => date.toISOString().slice(0, 10));
+  for (const day of days) await planRound(db, day);
+  const ready = await roundDays(db, days[1]!);
+  return days.every((day) => ready.includes(day));
 }
 
 /** Does nothing if the day has a round already, or if there aren't enough questions for one. */

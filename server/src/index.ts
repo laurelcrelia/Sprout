@@ -36,12 +36,16 @@ export default {
 
   /** Runs on the schedule in wrangler.jsonc. */
   async scheduled(_controller, env): Promise<void> {
-    await planRounds(env.DB);
+    const roundsReady = await planRounds(env.DB);
     try {
       await collectPracticeQuestions(env.DB);
     } catch (error) {
       // The saved ones still work, and the next hour tries again.
       console.error("No practice questions collected:", error);
+    }
+    if (roundsReady) {
+      console.log("No questions written: tomorrow's round is ready");
+      return;
     }
     if (!env.ANTHROPIC_API_KEY) {
       console.warn("No questions written: ANTHROPIC_API_KEY is not set");
@@ -53,6 +57,7 @@ export default {
       ai: new Claude(env.ANTHROPIC_API_KEY, settings.model),
       settings,
     });
+    await planRounds(env.DB); // So the new questions don't wait another hour.
     const log = outcome.startsWith("failed") ? console.error : console.log;
     log(`Writing questions: ${outcome}`);
   },

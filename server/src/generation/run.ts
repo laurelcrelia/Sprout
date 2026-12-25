@@ -12,7 +12,6 @@ interface Tools {
 }
 
 export type Outcome =
-  | "enough for today"
   | "spending limit reached"
   | "article not suitable"
   | "done"
@@ -21,7 +20,6 @@ export type Outcome =
 /** Writes questions from one article, checks them and saves the good ones. */
 export async function writeQuestions({ store, articles, ai, settings }: Tools): Promise<Outcome> {
   const today = await store.today();
-  if (today.questions >= settings.questionsPerDay) return "enough for today";
   if (today.spentUsd + MAX_RUN_COST_USD > settings.dailySpendLimitUsd) {
     return "spending limit reached";
   }
