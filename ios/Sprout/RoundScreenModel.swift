@@ -20,12 +20,17 @@ final class RoundScreenModel {
     private(set) var state = State.loading
     private let source: any QuestionSource
     private let progress: any ProgressStore
+    private let practiceChoice: any PracticeChoiceStore
     private var isReplay = false
 
-    init(day: Day, source: any QuestionSource, progress: any ProgressStore) {
+    init(
+        day: Day, source: any QuestionSource, progress: any ProgressStore,
+        practiceChoice: any PracticeChoiceStore = UserDefaultsPracticeChoiceStore()
+    ) {
         self.day = day
         self.source = source
         self.progress = progress
+        self.practiceChoice = practiceChoice
     }
 
     /// The screen may ask for this again when it comes back into view, which must not restart a round.
@@ -70,7 +75,7 @@ final class RoundScreenModel {
 
     /// Practice never changes the round or its result.
     func practice() -> PracticeScreenModel {
-        PracticeScreenModel(source: source)
+        PracticeScreenModel(source: source, choice: practiceChoice)
     }
 
     func answer(correctly isCorrect: Bool) {

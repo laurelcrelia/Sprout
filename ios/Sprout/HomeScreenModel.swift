@@ -51,7 +51,7 @@ final class HomeScreenModel {
     }
 
     func round(for day: Day) -> RoundScreenModel {
-        RoundScreenModel(day: day, source: source, progress: progress)
+        RoundScreenModel(day: day, source: source, progress: progress, practiceChoice: practiceChoice)
     }
 
     func practice() -> PracticeScreenModel {
