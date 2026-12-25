@@ -35,6 +35,7 @@ private func emptyFolder() -> URL {
     try store.save(RoundRecord(day: other, questionCount: 4))
     #expect(try store.record(for: day)?.questionCount == 5)
     #expect(try store.record(for: other)?.questionCount == 4)
+    #expect(try store.records().map(\.day) == [day, other])
 }
 
 @Test func onlyTheFirstAnswerToAQuestionCounts() {

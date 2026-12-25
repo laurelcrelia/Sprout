@@ -20,6 +20,13 @@ public struct ServerQuestionSource: QuestionSource {
         session = URLSession(configuration: configuration)
     }
 
+    public func roundDays(through day: Day) async throws -> [Day] {
+        let address = server.appending(path: "v1/rounds")
+            .appending(queryItems: [URLQueryItem(name: "through", value: day.rawValue)])
+        let (data, response) = try await session.data(from: address)
+        return try Self.roundDays(from: data, response: response)
+    }
+
     public func round(for day: Day) async throws -> Round? {
         let (data, response) = try await session.data(
             from: server.appending(path: "v1/rounds/\(day.rawValue)"))
@@ -29,6 +36,10 @@ public struct ServerQuestionSource: QuestionSource {
     public func practiceQuestions() async throws -> [Question] {
         let (data, response) = try await session.data(from: server.appending(path: "v1/practice"))
         return try Self.practiceQuestions(from: data, response: response)
+    }
+
+    static func roundDays(from data: Data, response: URLResponse) throws -> [Day] {
+        try decode(RoundDays.self, from: data, response: response).days
     }
 
     static func round(from data: Data, response: URLResponse) throws -> Round? {
@@ -51,6 +62,10 @@ public struct ServerQuestionSource: QuestionSource {
     private static func status(of response: URLResponse) -> Int {
         (response as? HTTPURLResponse)?.statusCode ?? 0
     }
+}
+
+private struct RoundDays: Decodable {
+    let days: [Day]
 }
 
 private struct PracticeQuestions: Decodable {

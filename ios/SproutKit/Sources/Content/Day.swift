@@ -8,6 +8,16 @@ public struct Day: RawRepresentable, Hashable, Codable, Sendable {
         self.rawValue = rawValue
     }
 
+    /// Noon on this day, for showing it. `nil` if it isn't a real day.
+    public func date(in timeZone: TimeZone = .current) -> Date? {
+        let parts = rawValue.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar.date(
+            from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
+    }
+
     public init(_ date: Date, in timeZone: TimeZone = .current) {
         // Not the phone's own calendar, which can count years differently.
         var calendar = Calendar(identifier: .gregorian)
@@ -19,5 +29,11 @@ public struct Day: RawRepresentable, Hashable, Codable, Sendable {
         }
         rawValue = [padded(parts.year!, to: 4), padded(parts.month!, to: 2), padded(parts.day!, to: 2)]
             .joined(separator: "-")
+    }
+}
+
+extension Day: Comparable {
+    public static func < (first: Day, second: Day) -> Bool {
+        first.rawValue < second.rawValue
     }
 }

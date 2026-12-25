@@ -42,6 +42,18 @@ private let sample = try! Data(contentsOf: shared("sample-round.json"))
     }
 }
 
+@Test func readsTheDaysThatHaveARound() throws {
+    let data = try Data(contentsOf: shared("sample-round-days.json"))
+    let days = try ServerQuestionSource.roundDays(from: data, response: response(200))
+    #expect(days.map(\.rawValue) == ["2027-01-01", "2026-12-31"])
+}
+
+@Test func aDayCanBeTurnedIntoADateAndBack() throws {
+    let day = Day(rawValue: "2026-12-31")
+    #expect(Day(try #require(day.date())) == day)
+    #expect(Day(rawValue: "someday").date() == nil)
+}
+
 @Test(arguments: [("Pacific/Kiritimati", "2027-01-01"), ("America/Los_Angeles", "2026-12-31")])
 func theDayDependsOnWhereThePlayerIs(timeZone: String, day: String) throws {
     let date = try Date("2026-12-31T12:00:00Z", strategy: .iso8601)

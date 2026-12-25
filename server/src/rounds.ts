@@ -44,6 +44,15 @@ async function planRound(db: D1Database, day: string): Promise<void> {
     .run();
 }
 
+/** The days that have a round, newest first, up to and including the given day. */
+export async function roundDays(db: D1Database, through: string): Promise<string[]> {
+  const { results } = await db
+    .prepare("SELECT DISTINCT day FROM round_questions WHERE day <= ? ORDER BY day DESC")
+    .bind(through)
+    .all<{ day: string }>();
+  return results.map((row) => row.day);
+}
+
 /** The round for a day or, if that one isn't ready, the newest one before it. */
 export async function roundFor(db: D1Database, day: string): Promise<Round | null> {
   const { results } = await db

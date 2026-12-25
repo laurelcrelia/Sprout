@@ -5,22 +5,21 @@ import SwiftUI
 
 struct RoundScreen: View {
     let model: RoundScreenModel
-    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
             switch model.state {
             case .loading:
-                ProgressView("Finding today's questions…")
+                ProgressView("Finding the questions…")
             case .playing(let play):
                 PlayingView(play: play, model: model)
             case .finished(let record):
-                ResultView(record: record, isToday: record.day == Day(.now), model: model)
+                ResultView(record: record, model: model)
             case .notReady:
                 ContentUnavailableView {
-                    Label("No questions yet", systemImage: "leaf")
+                    Label("No questions for this day", systemImage: "leaf")
                 } description: {
-                    Text("The first round is still being written.")
+                    Text("Try again later, or play another day.")
                 } actions: {
                     TryAgainButton { await model.load() }
                 }
@@ -34,13 +33,9 @@ struct RoundScreen: View {
                 }
             }
         }
-        .tint(.green)
-        .task { await model.load() }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
-                Task { await model.refresh() }
-            }
-        }
+        .navigationTitle(model.day.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await model.loadFirstTime() }
     }
 }
 
@@ -72,22 +67,23 @@ private struct PlayingView: View {
 
 private struct ResultView: View {
     let record: RoundRecord
-    let isToday: Bool
     let model: RoundScreenModel
     @State private var isPractising = false
 
     var body: some View {
         ContentUnavailableView {
-            Label("\(record.correctCount) of \(record.questionCount) right", systemImage: "leaf.fill")
+            Label(record.score, systemImage: "leaf.fill")
         } description: {
-            Text(isToday ? "A new round is ready tomorrow." : "The next round isn't ready yet.")
+            if let first = model.firstResult {
+                Text("Your first result was \(first.score), and it stays.")
+            } else if record.day == Day(.now) {
+                Text("A new round is ready tomorrow.")
+            }
         } actions: {
             Button("Keep practising") { isPractising = true }
                 .buttonStyle(.borderedProminent)
-            if !isToday {
-                Button("Look for a new round") {
-                    Task { await model.load() }
-                }
+            Button("Play again") {
+                Task { await model.playAgain() }
             }
         }
         .fullScreenCover(isPresented: $isPractising) {

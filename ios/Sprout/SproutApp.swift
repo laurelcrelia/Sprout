@@ -5,13 +5,13 @@ import SwiftUI
 
 @main
 struct SproutApp: App {
-    @State private var model = RoundScreenModel(
+    @State private var model = HomeScreenModel(
         source: ServerQuestionSource(server: serverAddress),
         progress: FileProgressStore(folder: .applicationSupportDirectory))
 
     var body: some Scene {
         WindowGroup {
-            RoundScreen(model: model)
+            HomeScreen(model: model)
         }
     }
 

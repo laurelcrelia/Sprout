@@ -11,53 +11,58 @@ final class RoundScreenModel {
         case loading
         case playing(RoundPlay)
         case finished(RoundRecord)
-        /// The server has no round yet.
+        /// The server has no round for this day.
         case notReady
         case failed
     }
 
+    let day: Day
     private(set) var state = State.loading
     private let source: any QuestionSource
     private let progress: any ProgressStore
+    private var isReplay = false
 
-    init(source: any QuestionSource, progress: any ProgressStore) {
+    init(day: Day, source: any QuestionSource, progress: any ProgressStore) {
+        self.day = day
         self.source = source
         self.progress = progress
     }
 
-    private var today: Day { Day(.now) }
+    /// The screen may ask for this again when it comes back into view, which must not restart a round.
+    func loadFirstTime() async {
+        if case .loading = state { await load() }
+    }
 
     func load() async {
-        // Works without a connection once today's round is finished.
-        if let record = record(for: today), record.isFinished {
+        // The first result is kept, and shows without a connection.
+        let record = isReplay ? nil : savedRecord
+        if let record, record.isFinished {
             state = .finished(record)
             return
         }
         state = .loading
         do {
-            guard let round = try await source.round(for: today) else {
+            // The server may answer with an earlier day's round if this one is gone.
+            guard let round = try await source.round(for: day), round.day == day else {
                 state = .notReady
                 return
             }
-            let record = record(for: round.day)
             let play = RoundPlay(round, results: record?.results ?? [:])
-            if play.current == nil, let record {
-                state = .finished(record)
-            } else {
-                state = .playing(play)
-            }
+            state = play.current == nil ? .finished(finishedRecord(of: play)) : .playing(play)
         } catch {
             state = .failed
         }
     }
 
-    /// Looks for a new round when the player comes back, but never interrupts one.
-    func refresh() async {
-        switch state {
-        case .loading, .playing: return
-        case .finished(let record) where record.day == today: return
-        case .finished, .notReady, .failed: await load()
-        }
+    /// Starts over. The first result stays as it is.
+    func playAgain() async {
+        isReplay = true
+        await load()
+    }
+
+    /// The first result, while showing the result of a replay.
+    var firstResult: RoundRecord? {
+        isReplay ? savedRecord : nil
     }
 
     /// Practice never changes the round or its result.
@@ -69,8 +74,9 @@ final class RoundScreenModel {
         guard case .playing(var play) = state, let question = play.current else { return }
         play.answerCurrent(correctly: isCorrect)
         state = .playing(play)
+        guard !isReplay else { return }
 
-        var record = record(for: play.round.day) ?? newRecord(for: play.round)
+        var record = savedRecord ?? newRecord(for: play.round)
         record.add(questionID: question.id, isCorrect: isCorrect)
         do {
             try progress.save(record)
@@ -89,7 +95,7 @@ final class RoundScreenModel {
         }
     }
 
-    private func record(for day: Day) -> RoundRecord? {
+    private var savedRecord: RoundRecord? {
         do {
             return try progress.record(for: day)
         } catch {
