@@ -60,6 +60,11 @@ final class RoundScreenModel {
         }
     }
 
+    /// Practice never changes the round or its result.
+    func practice() -> PracticeScreenModel {
+        PracticeScreenModel(source: source)
+    }
+
     func answer(correctly isCorrect: Bool) {
         guard case .playing(var play) = state, let question = play.current else { return }
         play.answerCurrent(correctly: isCorrect)

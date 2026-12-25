@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { after, beforeEach, test } from "node:test";
+import { after, afterEach, beforeEach, mock, test } from "node:test";
 import worker from "../src/index.ts";
 import type { Question } from "../src/questions.ts";
 import { planRounds, type Round } from "../src/rounds.ts";
@@ -8,6 +8,7 @@ import { serverFolder, startPlatform } from "./platform.ts";
 
 const platform = await startPlatform();
 after(() => platform.dispose());
+afterEach(() => mock.restoreAll());
 beforeEach(async () => {
   await platform.reset();
   await platform.env.DB.prepare(
@@ -96,6 +97,7 @@ test("serves the newest earlier round when a day's own isn't ready", async () =>
 });
 
 test("the schedule prepares rounds even without an AI key", async () => {
+  mock.method(globalThis, "fetch", async () => Response.json({ response_code: 0, results: [] }));
   await saveTopics("history", "geography", "culture", "history", "geography");
   await worker.scheduled({} as any, { DB: platform.env.DB } as any);
   assert.equal((await get("2999-01-01")).status, 200);

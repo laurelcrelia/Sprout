@@ -15,9 +15,7 @@ struct RoundScreen: View {
             case .playing(let play):
                 PlayingView(play: play, model: model)
             case .finished(let record):
-                ResultView(record: record, isToday: record.day == Day(.now)) {
-                    await model.load()
-                }
+                ResultView(record: record, isToday: record.day == Day(.now), model: model)
             case .notReady:
                 ContentUnavailableView {
                     Label("No questions yet", systemImage: "leaf")
@@ -75,7 +73,8 @@ private struct PlayingView: View {
 private struct ResultView: View {
     let record: RoundRecord
     let isToday: Bool
-    let loadNext: () async -> Void
+    let model: RoundScreenModel
+    @State private var isPractising = false
 
     var body: some View {
         ContentUnavailableView {
@@ -83,20 +82,16 @@ private struct ResultView: View {
         } description: {
             Text(isToday ? "A new round is ready tomorrow." : "The next round isn't ready yet.")
         } actions: {
+            Button("Keep practising") { isPractising = true }
+                .buttonStyle(.borderedProminent)
             if !isToday {
-                TryAgainButton(action: loadNext)
+                Button("Look for a new round") {
+                    Task { await model.load() }
+                }
             }
         }
-    }
-}
-
-private struct TryAgainButton: View {
-    let action: () async -> Void
-
-    var body: some View {
-        Button("Try again") {
-            Task { await action() }
+        .fullScreenCover(isPresented: $isPractising) {
+            PracticeScreen(model: model.practice())
         }
-        .buttonStyle(.borderedProminent)
     }
 }

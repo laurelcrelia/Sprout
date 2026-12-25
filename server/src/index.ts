@@ -3,6 +3,7 @@ import { writeQuestions } from "./generation/run.ts";
 import { settings } from "./generation/settings.ts";
 import { Store } from "./generation/store.ts";
 import { Wikipedia } from "./generation/wikipedia.ts";
+import { collectPracticeQuestions, practiceQuestions } from "./practice.ts";
 import { latestQuestion } from "./questions.ts";
 import { planRounds, roundFor } from "./rounds.ts";
 
@@ -10,12 +11,17 @@ export default {
   async fetch(request, env): Promise<Response> {
     const { pathname } = new URL(request.url);
     const day = pathname.match(/^\/v1\/rounds\/(\d{4}-\d{2}-\d{2})$/)?.[1];
-    if (!day && pathname !== "/v1/questions/latest") return problem(404, "Not found");
+    const known = day || pathname === "/v1/practice" || pathname === "/v1/questions/latest";
+    if (!known) return problem(404, "Not found");
     if (request.method !== "GET") return problem(405, "Method not allowed", { Allow: "GET" });
 
     if (day) {
       const round = await roundFor(env.DB, day);
       return round ? json(round) : problem(404, "No round yet");
+    }
+    if (pathname === "/v1/practice") {
+      const questions = await practiceQuestions(env.DB);
+      return questions.length > 0 ? json({ questions }) : problem(404, "No practice questions yet");
     }
     // Only the first version of the app uses this.
     const question = await latestQuestion(env.DB);
@@ -25,6 +31,12 @@ export default {
   /** Runs on the schedule in wrangler.jsonc. */
   async scheduled(_controller, env): Promise<void> {
     await planRounds(env.DB);
+    try {
+      await collectPracticeQuestions(env.DB);
+    } catch (error) {
+      // The saved ones still work, and the next hour tries again.
+      console.error("No practice questions collected:", error);
+    }
     if (!env.ANTHROPIC_API_KEY) {
       console.warn("No questions written: ANTHROPIC_API_KEY is not set");
       return;

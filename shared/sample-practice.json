@@ -1,0 +1,16 @@
+{
+  "questions": [
+    {
+      "id": "practice-1",
+      "type": "multiple_choice",
+      "topic": "geography",
+      "prompt": "Which of the following Japanese islands is the biggest?",
+      "content": {
+        "choices": ["Hokkaido", "Shikoku", "Honshu", "Kyushu"],
+        "answerIndex": 2
+      },
+      "explanation": "",
+      "source": { "title": "Open Trivia Database", "url": "https://opentdb.com" }
+    }
+  ]
+}

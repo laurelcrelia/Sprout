@@ -20,6 +20,7 @@ The app must stay easy to expand, maintain and scale. No questions are built int
 - **Server**: Cloudflare Worker in TypeScript with a D1 database. It stores questions ahead of time and shares them between all players. Paid AI keys live only here, as secrets.
 - **Question writing** (`server/src/generation`): an hourly job writes questions from one Wikipedia article and saves only those that pass every check. `generation_runs` records what each run kept, rejected and cost.
 - **Daily rounds** (`server/src/rounds.ts`): the hourly job puts 5 unused questions from at least 3 topics in each day's round, a day ahead. Everyone gets the same round.
+- **Practice** (`server/src/practice.ts`): the hourly job saves ready-made questions from Open Trivia Database, at most one request each time. They are kept apart from Sprout's own questions.
 - **Content** (`SproutKit`): what a question is and where it comes from.
 - **Quiz rules** (`SproutKit`): checking answers, scoring, streaks. Each question type is its own piece.
 - **Progress** (`PlayerProgress` in `SproutKit`): what the player has done, saved on the phone.
@@ -43,7 +44,7 @@ Rules that keep it that way:
 - One issue per pull request. Suggest unrelated improvements as new issues.
 - New or changed rules need tests. Never skip or weaken a test to make it pass.
 - SwiftUI only builds on a Mac. If you are running on Linux, say in the pull request that the app itself was not built.
-- Every question needs an explanation and a source someone can check. Never invent a source.
+- Every question needs an explanation and a source someone can check. Never invent a source. The exception is practice questions from Open Trivia Database, which have neither: credit the database and its licence (CC BY-SA 4.0) wherever they are shown.
 
 ## Security
 
