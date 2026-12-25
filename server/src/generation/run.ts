@@ -92,11 +92,14 @@ async function writeAndCheck(
     drafts.map((draft) => draft.quiz),
     await store.earlierPrompts(topic),
   );
-  const answered = drafts.filter((draft, index) => {
-    const reason = rejectionReason(draft, verdicts[index]!, settings.minInterest);
-    if (reason) rejected.push({ prompt: draft.candidate.prompt, reason });
-    return !reason;
-  });
+  const answered = drafts
+    .map((draft, index) => ({ ...draft, verdict: verdicts[index]! }))
+    .filter((draft) => {
+      const reason = rejectionReason(draft, draft.verdict, settings.minInterest);
+      if (reason) rejected.push({ prompt: draft.candidate.prompt, reason });
+      return !reason;
+    })
+    .sort((a, b) => b.verdict.interest - a.verdict.interest);
   if (answered.length === 0) return [];
 
   const supported = await ai.supports(
@@ -113,7 +116,7 @@ async function writeAndCheck(
     return supported[index];
   });
   for (const extra of good.slice(settings.keptPerArticle)) {
-    rejected.push({ prompt: extra.candidate.prompt, reason: "is one too many from this article" });
+    rejected.push({ prompt: extra.candidate.prompt, reason: "is less interesting than others from this article" });
   }
   return good.slice(0, settings.keptPerArticle);
 }

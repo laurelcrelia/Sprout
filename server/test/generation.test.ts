@@ -100,7 +100,7 @@ test("records what a run kept and cost, and uses the article up", async () => {
 const rejections: [string, Partial<Verdict>][] = [
   ["the checker picks another answer", { pickedIndex: null }],
   ["it is unclear", { clear: false }],
-  ["it is dull", { interest: 3 }],
+  ["it is dull", { interest: 2 }],
   ["it isn't in good taste", { inGoodTaste: false }],
   ["it repeats an earlier question", { repeatsEarlierQuestion: true }],
 ];
@@ -131,6 +131,21 @@ test("keeps only a few questions from one article", async () => {
   await run(ai);
   const saved = await rows("SELECT * FROM questions WHERE run_id IS NOT NULL");
   assert.equal(saved.length, settings.keptPerArticle);
+});
+
+test("keeps the most interesting questions from an article", async () => {
+  const ai = new FakeAI();
+  const interest = [3, 5, 3, 4];
+  ai.candidates = interest.map((score) => ({ ...good, prompt: `Which food rated ${score} can keep for years?` }));
+  const answer = ai.answerBlind.bind(ai);
+  ai.answerBlind = async (...args) =>
+    (await answer(...args)).map((verdict, index) => ({ ...verdict, interest: interest[index]! }));
+  await run(ai);
+  const saved = await rows("SELECT prompt FROM questions WHERE run_id IS NOT NULL ORDER BY prompt");
+  assert.deepEqual(
+    saved.map(({ prompt }) => prompt),
+    ["Which food rated 4 can keep for years?", "Which food rated 5 can keep for years?"],
+  );
 });
 
 test("tells the checker about earlier questions on the topic", async () => {
