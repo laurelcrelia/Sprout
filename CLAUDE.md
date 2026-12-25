@@ -7,6 +7,7 @@ An iPhone app that makes learning general knowledge fun: history, geography, cul
 | Folder | What it is | Check it |
 |---|---|---|
 | `ios/Sprout` | The app's screens | On a Mac: `xcodebuild build -quiet -project ios/Sprout.xcodeproj -scheme Sprout -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO` |
+| `ios/Screenshots` | Takes the iPhone pictures shown on each pull request | On GitHub, when the pull request opens |
 | `ios/SproutKit` | Content and quiz rules, no screens | `swift test --package-path ios/SproutKit` |
 | `server` | Sends questions to the app | In `server`: `npm ci`, then `npm run check` and `npm test` |
 | `shared` | An example of what the server sends, tested on both sides | |
@@ -40,6 +41,7 @@ Rules that keep it that way:
 - To work on an issue, follow `.claude/skills/work-issue/SKILL.md`.
 - Moving an issue to Todo starts Claude on it, and so does assigning a person to an issue in Backlog. Leave both to Laurel.
 - One issue per pull request. Suggest unrelated improvements as new issues.
+- A new screen, or a new state of one, needs a picture in `ios/Screenshots`, so Laurel can see it in the pull request.
 - New or changed rules need tests. Never skip or weaken a test to make it pass.
 - SwiftUI only builds on a Mac. If you are running on Linux, say in the pull request that the app itself was not built.
 - Every question needs an explanation and a source someone can check. Never invent a source.

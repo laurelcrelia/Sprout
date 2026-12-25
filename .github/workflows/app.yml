@@ -1,4 +1,4 @@
-# Builds the iPhone app when a pull request changes it. Mac time uses up GitHub's free minutes
+# Builds the iPhone app when a pull request changes it, and shows screenshots of it in a comment. Mac time uses up GitHub's free minutes
 # about ten times faster, so a quick Linux job first looks at whether the app changed.
 #
 # Do not replace that job with a `paths:` filter. "build" is meant to be a required check: a
@@ -44,9 +44,108 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: >-
-          xcodebuild build -quiet
+      - name: Build the app
+        run: >-
+          xcodebuild build-for-testing -quiet
           -project ios/Sprout.xcodeproj
           -scheme Sprout
           -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath "$RUNNER_TEMP/build"
           CODE_SIGNING_ALLOWED=NO
+          ARCHS=arm64
+          SPROUT_SERVER=http://localhost:8787
+
+      # The app gets the example question from this Mac, so the pictures change only when the app does.
+      # A problem here never blocks the merge. The comment says that there are no screenshots.
+      - name: Take screenshots
+        id: screenshots
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          TEST_RUNNER_SCREENSHOTS: ${{ runner.temp }}/screenshots
+        run: |
+          mkdir -p "$TEST_RUNNER_SCREENSHOTS" "$RUNNER_TEMP/server/v1/questions"
+          cp shared/sample-question.json "$RUNNER_TEMP/server/v1/questions/latest"
+          python3 -m http.server 8787 --bind localhost --directory "$RUNNER_TEMP/server" > /dev/null 2>&1 &
+          trap "kill $!" EXIT
+          phone=$(xcrun simctl list devices available --json |
+            jq -er '[.devices[][] | select(.name == "iPhone 17")] | last.udid')
+          xcodebuild test-without-building -quiet \
+            -project ios/Sprout.xcodeproj \
+            -scheme Sprout \
+            -destination "id=$phone" \
+            -derivedDataPath "$RUNNER_TEMP/build"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: steps.screenshots.outcome == 'success'
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/screenshots/*.png
+          if-no-files-found: error
+          retention-days: 1
+
+  # Separate from the build because this job may write to the repository. It runs no code from the
+  # pull request, only the steps below.
+  preview:
+    needs: build
+    # Dependabot's runs are never allowed to write.
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.event.pull_request.user.login != 'dependabot[bot]' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # store the pictures
+      pull-requests: write # comment
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        id: download
+        continue-on-error: true # there is nothing to download if the screenshots failed
+        with:
+          name: screenshots
+          path: screenshots
+
+      # GitHub's own image upload does not accept the token that workflows get. So the pictures go to
+      # refs/previews/, which is outside the branches and never part of the code. Each pull request
+      # has one set there, and a new one replaces it.
+      - name: Store the pictures
+        id: store
+        if: steps.download.outcome == 'success'
+        working-directory: screenshots
+        run: |
+          git init -q
+          git add ./*.png
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Screenshots for #$PR"
+          gh auth setup-git
+          git push -q --force "https://github.com/$GITHUB_REPOSITORY" "HEAD:refs/previews/$PR"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Comment on the pull request
+        env:
+          COMMIT: ${{ steps.store.outputs.commit }}
+        run: |
+          marker='<!-- app-preview -->'
+          {
+            echo "$marker"
+            echo "### How the app looks on an iPhone"
+            echo
+            if [ -n "$COMMIT" ]; then
+              echo "| $(cd screenshots && printf '%s\n' *.png | sed -E 's/^[0-9]+-//; s/\.png$//; s/-/ /g; s/^./\U&/' | paste -sd '|') |"
+              echo "| $(cd screenshots && printf -- '---\n%.0s' *.png | paste -sd '|') |"
+              echo "| $(cd screenshots && printf "<img width=\"260\" src=\"https://github.com/$GITHUB_REPOSITORY/blob/$COMMIT/%s?raw=true\">\n" *.png | paste -sd '|') |"
+              echo
+              echo "Shown with an example question."
+            else
+              echo "The app builds, but the screenshots could not be made. [Details of the run]($RUN_URL)."
+            fi
+          } > comment.md
+          comment=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --jq "
+            [.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id] | first // empty")
+          if [ -n "$comment" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment" --silent -F body=@comment.md
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --silent -F body=@comment.md
+          fi
