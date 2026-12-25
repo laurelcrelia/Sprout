@@ -42,9 +42,9 @@ jobs:
           additional_permissions: |
             actions: read
           # acceptEdits: Claude may edit files, but any command not allowed here is refused.
-          # The allowed ones are the test commands from CLAUDE.md. Keep them exact, without wildcards.
+          # The allowed ones are the test and app icon commands from CLAUDE.md. Keep them exact, without wildcards.
           claude_args: |
             --permission-mode acceptEdits
             --model sonnet
             --max-turns 50
-            --allowedTools "Bash(npm ci),Bash(npm run check),Bash(npm test),Bash(swift test --package-path ios/SproutKit)"
+            --allowedTools "Bash(npm ci),Bash(npm run check),Bash(npm test),Bash(node ios/Scripts/make-app-icon.mjs),Bash(swift test --package-path ios/SproutKit)"
