@@ -7,6 +7,7 @@ import PlayerProgress
 @MainActor @Observable
 final class HomeScreenModel {
     private(set) var overview: RoundOverview
+    private(set) var topics = TopicSummary(records: [])
     private(set) var isLoading = false
     private(set) var couldNotLoad = false
     private var days: [Day] = []
@@ -48,6 +49,7 @@ final class HomeScreenModel {
             Logger().error("Couldn't read progress: \(error)")
         }
         overview = RoundOverview(days: days, records: records, today: Day(.now))
+        topics = TopicSummary(records: records)
     }
 
     func round(for day: Day) -> RoundScreenModel {

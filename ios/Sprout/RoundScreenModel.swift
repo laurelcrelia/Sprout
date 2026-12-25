@@ -85,7 +85,7 @@ final class RoundScreenModel {
         guard !isReplay else { return }
 
         var record = savedRecord ?? newRecord(for: play.round)
-        record.add(questionID: question.id, isCorrect: isCorrect)
+        record.add(questionID: question.id, isCorrect: isCorrect, topic: question.topic)
         save(record)
     }
 

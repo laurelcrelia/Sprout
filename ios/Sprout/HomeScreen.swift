@@ -45,6 +45,11 @@ struct HomeScreen: View {
                     } label: {
                         Label("Keep practising", systemImage: "infinity")
                     }
+                    NavigationLink {
+                        TopicsScreen(summary: model.topics)
+                    } label: {
+                        Label("Your topics", systemImage: "chart.bar")
+                    }
                 }
                 if !model.overview.earlier.isEmpty {
                     Section("Earlier days") {

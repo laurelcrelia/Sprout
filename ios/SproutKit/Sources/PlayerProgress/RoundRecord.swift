@@ -9,6 +9,8 @@ public struct RoundRecord: Codable, Equatable, Sendable {
         public let questionID: String
         public let isCorrect: Bool
         public let answeredAt: Date
+        /// `nil` for answers saved before topics were kept.
+        public let topic: String?
     }
 
     public let day: Day
@@ -35,8 +37,9 @@ public struct RoundRecord: Codable, Equatable, Sendable {
     }
 
     /// Only the first answer to a question counts.
-    public mutating func add(questionID: String, isCorrect: Bool, at date: Date = .now) {
+    public mutating func add(questionID: String, isCorrect: Bool, topic: String? = nil, at date: Date = .now) {
         guard results[questionID] == nil else { return }
-        answers.append(Answer(questionID: questionID, isCorrect: isCorrect, answeredAt: date))
+        answers.append(
+            Answer(questionID: questionID, isCorrect: isCorrect, answeredAt: date, topic: topic))
     }
 }
