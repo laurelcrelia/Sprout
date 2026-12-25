@@ -127,7 +127,7 @@ function rejectionReason(
     return "the checker didn't reach the same answer";
   }
   if (!verdict.clear) return "is unclear";
-  if (!verdict.suitsAllAges) return "doesn't suit all ages";
+  if (!verdict.inGoodTaste) return "isn't in good taste";
   if (verdict.repeatsEarlierQuestion) return "repeats an earlier question";
   if (verdict.interest < minInterest) return `isn't interesting enough (${verdict.interest} of 5)`;
   return null;
