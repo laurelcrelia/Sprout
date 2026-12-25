@@ -55,12 +55,15 @@ jobs:
         if: steps.existing.outputs.pr == ''
         with:
           fetch-depth: 1
+          # Otherwise git pushes with this job's read-only token instead of the Claude app's.
+          persist-credentials: false
 
       - name: Create the branch
         if: steps.existing.outputs.pr == ''
         run: git switch -c "$BRANCH"
 
       - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        id: claude
         if: steps.existing.outputs.pr == ''
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -71,12 +74,19 @@ jobs:
             If you must stop, say why in one comment on the issue with `gh issue comment`.
             When you are done, commit, run `git push origin ${{ env.BRANCH }}`, and open the pull request
             with `gh pr create`. Run each command on its own, not joined with `&&`.
+            Run the tests exactly as CLAUDE.md writes them, from the repository's main folder for Swift.
           # acceptEdits: Claude may edit files, but any command not allowed here is refused.
           claude_args: |
             --permission-mode acceptEdits
             --model sonnet
             --max-turns 80
-            --allowedTools "Bash(npm ci),Bash(npm run check),Bash(npm test),Bash(swift test --package-path ios/SproutKit),Bash(gh issue view *),Bash(gh issue comment ${{ github.event.issue.number }} *),Bash(git add *),Bash(git commit *),Bash(git push origin ${{ env.BRANCH }}),Bash(gh pr create *)"
+            --allowedTools "Bash(npm ci),Bash(npm run check),Bash(npm test),Bash(swift test --package-path ios/SproutKit),Bash(swift test --package-path ios/SproutKit *),Bash(gh issue view *),Bash(gh issue comment ${{ github.event.issue.number }} *),Bash(git add *),Bash(git commit *),Bash(git push origin ${{ env.BRANCH }}),Bash(gh pr create *)"
+
+      - name: List the commands that were refused
+        if: ${{ always() && steps.claude.outputs.execution_file != '' }}
+        env:
+          LOG: ${{ steps.claude.outputs.execution_file }}
+        run: jq -r '.[] | select(.type == "result") | .permission_denials[]? | "\(.tool_name) \(.tool_input.command // .tool_input.file_path // "")"' "$LOG"
 
       - name: Say so if there is no pull request
         if: ${{ always() && steps.existing.outcome == 'success' && steps.existing.outputs.pr == '' }}
@@ -89,4 +99,5 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" --silent \
               -f body="Claude stopped without opening a pull request. If it had a question, it is in a comment above. [Details of the run]($RUN_URL). Move the card to Todo to try again."
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$ISSUE" --silent -f status="Backlog"
+            exit 1 # show the run as failed
           fi
