@@ -1,0 +1,90 @@
+# Starts Claude when Laurel moves an issue to Todo, for example by dragging its card on the board.
+# Claude builds it and opens a pull request. Laurel still reviews and merges.
+#
+# Issue statuses are a GitHub preview, so this may need a change if GitHub changes them:
+# https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/issue-status-webhooks-and-workflows
+name: Board
+
+on:
+  issues:
+    types: [status_changed]
+
+# No access by default. The job below asks for what it needs.
+permissions: {}
+
+jobs:
+  build-issue:
+    # "planned" is GitHub's category for Todo. Only Laurel can start a run.
+    if: >-
+      github.actor == 'laurelcrelia' &&
+      github.event.status.category == 'planned' &&
+      github.event.issue.state == 'open'
+    runs-on: ubuntu-26.04 # same as checks.yml, so the tests run the same way
+    timeout-minutes: 45
+    # Shared with claude.yml, so only one run works on an issue at a time.
+    concurrency:
+      group: claude-${{ github.event.issue.number }}
+    env:
+      WRANGLER_SEND_METRICS: "false"
+      ISSUE: ${{ github.event.issue.number }}
+      BRANCH: claude/issue-${{ github.event.issue.number }}-${{ github.run_id }}
+    permissions:
+      contents: read
+      issues: write # move the card and comment
+      pull-requests: read
+      id-token: write # lets Claude push and open the pull request as the Claude app
+    steps:
+      - name: Skip if a pull request is already open
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq '
+            [.[] | select((.body // "") | test("\\b(close[sd]?|fix(e[sd])?|resolve[sd]?):?\\s+#" + env.ISSUE + "\\b"; "i")) | .number] | first // empty')
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+          if [ -n "$pr" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" --silent \
+              -f body="Not started: #$pr is already open for this issue. To change it, comment there and mention Claude."
+          else
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$ISSUE" --silent -f status="In progress"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.existing.outputs.pr == ''
+        with:
+          fetch-depth: 1
+
+      - name: Create the branch
+        if: steps.existing.outputs.pr == ''
+        run: git switch -c "$BRANCH"
+
+      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        if: steps.existing.outputs.pr == ''
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Work on issue #${{ github.event.issue.number }} by following .claude/skills/work-issue/SKILL.md.
+
+            You are already on the right branch, ${{ env.BRANCH }}. Nobody can answer you during this run.
+            If you must stop, say why in one comment on the issue with `gh issue comment`.
+            When you are done, commit, run `git push origin ${{ env.BRANCH }}`, and open the pull request
+            with `gh pr create`. Run each command on its own, not joined with `&&`.
+          # acceptEdits: Claude may edit files, but any command not allowed here is refused.
+          claude_args: |
+            --permission-mode acceptEdits
+            --model sonnet
+            --max-turns 80
+            --allowedTools "Bash(npm ci),Bash(npm run check),Bash(npm test),Bash(swift test --package-path ios/SproutKit),Bash(gh issue view *),Bash(gh issue comment ${{ github.event.issue.number }} *),Bash(git add *),Bash(git commit *),Bash(git push origin ${{ env.BRANCH }}),Bash(gh pr create *)"
+
+      - name: Say so if there is no pull request
+        if: ${{ always() && steps.existing.outcome == 'success' && steps.existing.outputs.pr == '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          count=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=all&head=$GITHUB_REPOSITORY_OWNER:$BRANCH" --jq length)
+          if [ "$count" = 0 ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" --silent \
+              -f body="Claude stopped without opening a pull request. If it had a question, it is in a comment above. [Details of the run]($RUN_URL). Move the card to Todo to try again."
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$ISSUE" --silent -f status="Backlog"
+          fi
