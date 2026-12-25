@@ -6,6 +6,8 @@ import SwiftUI
 struct EarlierDaysCalendar: View {
     let overview: RoundOverview
     let today: Day
+    /// Opens a day's round. Not links, because a list opens every link in a row at once.
+    let onOpen: (Day) -> Void
 
     /// 0 is the newest month.
     @State private var monthIndex = 0
@@ -70,7 +72,7 @@ struct EarlierDaysCalendar: View {
                 LazyVGrid(columns: columns, spacing: 4) {
                     ForEach(0..<7, id: \.self) { place in
                         if let cell = week[place] {
-                            DayCell(cell: cell)
+                            DayCell(cell: cell, onOpen: onOpen)
                         } else {
                             Color.clear.frame(height: 44)
                         }
@@ -89,13 +91,18 @@ struct EarlierDaysCalendar: View {
                     .foregroundStyle(.secondary)
             }
             ForEach(Array(cells)) { cell in
-                NavigationLink(value: cell.day) {
+                Button {
+                    onOpen(cell.day)
+                } label: {
                     Label {
                         Text("\(cell.number): \(cell.status.map(describe) ?? "")")
                     } icon: {
                         Image(systemName: cell.status.map(symbol) ?? "circle")
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(.rect)
                 }
+                .buttonStyle(.borderless)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -139,10 +146,11 @@ private func symbol(_ status: RoundCalendar.Status) -> String {
 
 private struct DayCell: View {
     let cell: RoundCalendar.Cell
+    let onOpen: (Day) -> Void
 
     var body: some View {
         if cell.hasRound {
-            NavigationLink(value: cell.day) { content }
+            Button { onOpen(cell.day) } label: { content }
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(label)

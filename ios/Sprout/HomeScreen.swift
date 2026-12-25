@@ -5,10 +5,12 @@ import SwiftUI
 struct HomeScreen: View {
     let model: HomeScreenModel
     @State private var isPractising = false
+    /// The round that is open, if any.
+    @State private var path: [Day] = []
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 if model.couldNotLoad {
                     Section {
@@ -46,7 +48,9 @@ struct HomeScreen: View {
                 }
                 if !model.overview.earlier.isEmpty {
                     Section("Earlier days") {
-                        EarlierDaysCalendar(overview: model.overview, today: Day(.now))
+                        EarlierDaysCalendar(overview: model.overview, today: Day(.now)) {
+                            path = [$0]
+                        }
                     }
                 }
             }
