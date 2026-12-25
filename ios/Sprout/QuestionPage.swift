@@ -25,7 +25,7 @@ struct QuestionPage: View {
                 .onChange(of: result) {
                     guard story != nil else { return }
                     // Waits until the story and the bar below are laid out.
-                    Task { withAnimation { proxy.scrollTo(StoryView.scrollID) } }
+                    Task { withAnimation { proxy.scrollTo(StoryView.scrollID, anchor: .top) } }
                 }
         }
         // Below the question instead of in it, so it is always in view, even on a small iPhone.
