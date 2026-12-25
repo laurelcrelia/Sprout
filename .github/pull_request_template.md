@@ -1,9 +1,7 @@
 Closes #
 
-## What changes in the app
+## What changes
 
 ## How it was checked
 
-## Try it yourself
-
-## Choices to look at
+## What Laurel needs to do

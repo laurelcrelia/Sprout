@@ -49,4 +49,4 @@ Rules that keep it that way:
 
 ## Writing for Laurel
 
-Use plain language in issues and pull requests. Say what changes for someone using the app before how the code does it.
+Use plain language in issues and pull requests. Say what changes for someone using the app, not how the code does it. Keep a pull request description under 100 words, not counting required attribution lines.
