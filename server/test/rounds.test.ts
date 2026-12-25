@@ -80,6 +80,28 @@ test("never uses a question twice, and prepares tomorrow's round too", async () 
   assert.equal(new Set(ids).size, 10);
 });
 
+test("needs more questions until tomorrow's round is ready", async () => {
+  await saveTopics("history", "geography", "culture", "history", "geography");
+  assert.equal(await planRounds(platform.env.DB, now), false);
+  await saveTopics("history", "geography", "culture", "history", "geography");
+  assert.equal(await planRounds(platform.env.DB, now), true);
+});
+
+test("the schedule writes questions only while tomorrow's round is missing", async () => {
+  mock.method(globalThis, "fetch", async () => Response.json({ response_code: 0, results: [] }));
+  const runs = () =>
+    platform.env.DB.prepare("SELECT count(*) AS runs FROM generation_runs").first<number>("runs");
+  const env = { DB: platform.env.DB, ANTHROPIC_API_KEY: "test" } as any;
+  // Today's round alone isn't enough. The run fails, because there is no real Wikipedia here.
+  await saveTopics("history", "geography", "culture", "history", "geography");
+  await worker.scheduled({} as any, env);
+  assert.equal(await runs(), 2);
+
+  await saveTopics("history", "geography", "culture", "history", "geography");
+  await worker.scheduled({} as any, env);
+  assert.equal(await runs(), 2);
+});
+
 test("keeps a day's round the same once it is made", async () => {
   await saveTopics("history", "geography", "culture", "history", "geography");
   await planRounds(platform.env.DB, now);

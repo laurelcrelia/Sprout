@@ -1,7 +1,5 @@
 export const settings = {
   model: "claude-haiku-5-5",
-  /** One round a day. */
-  questionsPerDay: 5,
   /** About $0.90 a month at the very most. */
   dailySpendLimitUsd: 0.03,
   candidatesPerArticle: 4,

@@ -21,16 +21,15 @@ try {
   const before = await store.today();
   const limits = {
     ...settings,
-    questionsPerDay: before.questions + TARGET,
     dailySpendLimitUsd: before.spentUsd + MAX_SPEND_USD,
   };
 
   let failuresInARow = 0;
-  while (failuresInARow < 3) {
+  while (failuresInARow < 3 && (await store.today()).questions < before.questions + TARGET) {
     const ai = new Claude(env.ANTHROPIC_API_KEY, settings.model);
     const outcome = await writeQuestions({ store, articles: new Wikipedia(), ai, settings: limits });
     console.log(outcome);
-    if (outcome === "enough for today" || outcome === "spending limit reached") break;
+    if (outcome === "spending limit reached") break;
     await new Promise((resolve) => setTimeout(resolve, 3_000)); // Goes easy on Wikipedia.
     failuresInARow = outcome.startsWith("failed") ? failuresInARow + 1 : 0;
   }

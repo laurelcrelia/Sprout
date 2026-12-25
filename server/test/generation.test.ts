@@ -165,13 +165,6 @@ test("tells the checker about earlier questions on the topic", async () => {
   assert.deepEqual(ai.earlierPrompts, [good.prompt]);
 });
 
-test("stops when the day's questions are written", async () => {
-  await platform.env.DB.prepare(
-    "INSERT INTO generation_runs (topic, kept, cost_usd) VALUES ('history', ?, 0)",
-  ).bind(settings.questionsPerDay).run();
-  assert.equal(await run(new FakeAI()), "enough for today");
-});
-
 test("never starts a run that could pass the daily spending limit", async () => {
   await platform.env.DB.prepare(
     "INSERT INTO generation_runs (topic, cost_usd) VALUES ('history', ?)",
