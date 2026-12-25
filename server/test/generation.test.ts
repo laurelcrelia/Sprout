@@ -214,3 +214,9 @@ for (const [problem, change] of problems) {
     assert.equal(findProblem({ ...good, ...change }, article), problem);
   });
 }
+
+test("science and nature is a topic, drawn from its own Wikipedia lists", () => {
+  const science = topics.find(({ id }) => id === "science and nature");
+  assert.equal(science?.articleLists.length, 3);
+  assert.ok(science?.articleLists.every((list) => list.startsWith("Wikipedia:Vital articles/Level 4/")));
+});
