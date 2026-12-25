@@ -15,7 +15,7 @@ export interface Verdict {
   clear: boolean;
   /** From 1 (dull) to 5 (you'd tell a friend). */
   interest: number;
-  suitsAllAges: boolean;
+  inGoodTaste: boolean;
   repeatsEarlierQuestion: boolean;
 }
 
@@ -44,7 +44,7 @@ Write questions that:
 - have wrong answers of the same kind and similar length as the right one, believable but clearly wrong to someone who knows
 - stay true for years, so avoid current office holders, populations, prices and records that are often broken
 - each test a different fact
-- suit players of all ages, so leave out sexual content, graphic violence, gambling, alcohol and drugs
+- are for adults: any subject is fine, but nothing sexually explicit or gory
 
 The explanation is two or three short, warm sentences in your own words that tell the story behind the answer, with a concrete detail that isn't in the question. Use only facts from the article. The quote is copied word for word from the article and proves the answer.
 
@@ -60,7 +60,7 @@ const CHECKER = `You check quiz questions before they are published. You are giv
   3: fine, but soon forgotten.
   2: only of interest to people who study the subject. Example: what was an academic field called before?
   1: dull, or likely to change or differ from place to place. Example: what is the minimum age to enter a casino?
-- suits_all_ages: false if it is about sexual content, graphic violence, gambling, alcohol or drugs, or anything a parent wouldn't want a child to read.
+- in_good_taste: the players are adults, so subjects such as gambling, alcohol, drugs and war are fine. False only if it is sexually explicit, gory or demeaning.
 - repeats_earlier_question: true if an earlier question, or one before it in this list, tests the same fact.
 
 Be strict. A rejected question costs nothing, but a wrong one misleads people.`;
@@ -106,14 +106,14 @@ const verdictsFormat = jsonSchemaOutputFormat({
           picked_index: { anyOf: [{ type: "integer" }, { type: "null" }] },
           clear: { type: "boolean" },
           interest: { type: "integer", enum: [1, 2, 3, 4, 5] },
-          suits_all_ages: { type: "boolean" },
+          in_good_taste: { type: "boolean" },
           repeats_earlier_question: { type: "boolean" },
         },
         required: [
           "picked_index",
           "clear",
           "interest",
-          "suits_all_ages",
+          "in_good_taste",
           "repeats_earlier_question",
         ],
         additionalProperties: false,
@@ -184,7 +184,7 @@ export class Claude implements QuestionAI {
       pickedIndex: verdict.picked_index,
       clear: verdict.clear,
       interest: verdict.interest,
-      suitsAllAges: verdict.suits_all_ages,
+      inGoodTaste: verdict.in_good_taste,
       repeatsEarlierQuestion: verdict.repeats_earlier_question,
     }));
   }

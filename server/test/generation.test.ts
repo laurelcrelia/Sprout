@@ -30,7 +30,7 @@ const approve: Verdict = {
   pickedIndex: 0,
   clear: true,
   interest: 5,
-  suitsAllAges: true,
+  inGoodTaste: true,
   repeatsEarlierQuestion: false,
 };
 
@@ -101,7 +101,7 @@ const rejections: [string, Partial<Verdict>][] = [
   ["the checker picks another answer", { pickedIndex: null }],
   ["it is unclear", { clear: false }],
   ["it is dull", { interest: 3 }],
-  ["it doesn't suit all ages", { suitsAllAges: false }],
+  ["it isn't in good taste", { inGoodTaste: false }],
   ["it repeats an earlier question", { repeatsEarlierQuestion: true }],
 ];
 for (const [reason, verdict] of rejections) {
