@@ -17,6 +17,13 @@ private let sample = try! Data(contentsOf: shared("sample-practice.json"))
     #expect(topics == ["art", "geography"])
 }
 
+@Test func offersNoTopicsWhenTheServerDoesNotKnowThem() throws {
+    #expect(try ServerQuestionSource.practiceTopics(from: Data(), response: response(404)) == [])
+    #expect(throws: ServerQuestionSource.UnexpectedStatus(code: 500)) {
+        try ServerQuestionSource.practiceTopics(from: Data(), response: response(500))
+    }
+}
+
 @Test func reportsWhenThereAreNoPracticeQuestions() {
     #expect(throws: ServerQuestionSource.UnexpectedStatus(code: 404)) {
         try ServerQuestionSource.practiceQuestions(from: Data(), response: response(404))

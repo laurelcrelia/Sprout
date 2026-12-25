@@ -14,7 +14,9 @@ struct PracticeScreen: View {
         NavigationStack {
             Group {
                 if model.isChoosing {
-                    if model.offeredTopics.isEmpty {
+                    if model.couldNotLoad {
+                        unavailable("Can't get the topics") { await model.start() }
+                    } else if model.offeredTopics.isEmpty {
                         ProgressView("Finding topics…")
                     } else {
                         TopicChoice(model: model)
@@ -29,13 +31,7 @@ struct PracticeScreen: View {
                         Credit()
                     }
                 } else if model.couldNotLoad {
-                    ContentUnavailableView {
-                        Label("Can't get more questions", systemImage: "wifi.slash")
-                    } description: {
-                        Text("Check your connection and try again.")
-                    } actions: {
-                        TryAgainButton { await model.loadIfNeeded() }
-                    }
+                    unavailable("Can't get more questions") { await model.loadIfNeeded() }
                 } else {
                     ProgressView("Finding questions…")
                 }
@@ -55,6 +51,18 @@ struct PracticeScreen: View {
         }
         .tint(.green)
         .task { await model.start() }
+    }
+
+    private func unavailable(
+        _ title: String, tryAgain: @escaping @MainActor () async -> Void
+    ) -> some View {
+        ContentUnavailableView {
+            Label(title, systemImage: "wifi.slash")
+        } description: {
+            Text("Check your connection and try again.")
+        } actions: {
+            TryAgainButton(action: tryAgain)
+        }
     }
 
     private var title: String {
@@ -95,7 +103,7 @@ private struct TopicChoice: View {
 
     private func row(_ name: String, isChosen: Bool) -> some View {
         HStack {
-            Text(name).foregroundStyle(.primary)
+            Text(name).foregroundStyle(Color.primary)
             Spacer()
             if isChosen {
                 Image(systemName: "checkmark").foregroundStyle(.green)

@@ -77,7 +77,9 @@ public struct ServerQuestionSource: QuestionSource {
     }
 
     static func practiceTopics(from data: Data, response: URLResponse) throws -> [String] {
-        try decode(PracticeTopics.self, from: data, response: response).topics
+        // A server from before topics could be chosen.
+        if status(of: response) == 404 { return [] }
+        return try decode(PracticeTopics.self, from: data, response: response).topics
     }
 
     private static func decode<Value: Decodable>(
