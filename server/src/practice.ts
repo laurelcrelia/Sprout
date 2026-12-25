@@ -66,7 +66,7 @@ export async function practiceQuestions(db: D1Database): Promise<Question[]> {
   const { results } = await db
     .prepare(
       `SELECT id, topic, prompt, content FROM practice_questions
-       WHERE id IN (SELECT value FROM json_each(?))`,
+       WHERE id IN (SELECT value FROM json_each(?)) ORDER BY random()`,
     )
     .bind(JSON.stringify([...ids]))
     .all<{ id: number; topic: string; prompt: string; content: string }>();

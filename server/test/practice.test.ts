@@ -76,6 +76,9 @@ test("stops asking for more once there are enough", async () => {
   assert.equal(fetched.mock.callCount(), 0);
   const ids = (await practiceQuestions(db)).map((question) => question.id);
   assert.equal(new Set(ids).size, 10);
+  // In number order, the oldest questions would always come first. By chance: once in 3.6 million.
+  const number = (id: string) => Number(id.split("-")[1]);
+  assert.notDeepEqual(ids, [...ids].sort((a, b) => number(a) - number(b)));
 });
 
 test("a refusal doesn't stop the rest of the schedule or the saved questions", async () => {
