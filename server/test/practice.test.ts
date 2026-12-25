@@ -94,3 +94,46 @@ test("a refusal doesn't stop the rest of the schedule or the saved questions", a
 test("says so when there are no practice questions yet", async () => {
   assert.equal((await get()).status, 404);
 });
+
+async function save(topic: string, prompt: string) {
+  await db
+    .prepare("INSERT INTO practice_questions (topic, prompt, content) VALUES (?, ?, ?)")
+    .bind(topic, prompt, JSON.stringify({ choices: ["a", "b"], answerIndex: 0 }))
+    .run();
+}
+const fetchPath = (path: string) =>
+  worker.fetch(new Request(`https://sprout.test${path}`) as any, platform.env as any);
+
+test("lists only the topics that have questions", async () => {
+  await save("geography", "one");
+  await save("art", "two");
+  await save("art", "three");
+  // The app's own tests decode this same file, so the two sides can't drift apart.
+  const shared = JSON.parse(
+    await readFile(new URL("../shared/sample-practice-topics.json", serverFolder), "utf8"),
+  );
+  assert.deepEqual(await (await fetchPath("/v1/practice/topics")).json(), shared);
+});
+
+test("serves only the chosen topics", async () => {
+  await save("geography", "one");
+  await save("art", "two");
+  await save("film", "three");
+  const questions = await practiceQuestions(db, ["art", "film"]);
+  assert.deepEqual(questions.map((q) => q.topic).sort(), ["art", "film"]);
+  const body = (await (await fetchPath("/v1/practice?topics=geography")).json()) as {
+    questions: { topic: string }[];
+  };
+  assert.deepEqual(body.questions.map((q) => q.topic), ["geography"]);
+});
+
+test("without topics, still serves a mix of everything", async () => {
+  await save("geography", "one");
+  await save("art", "two");
+  assert.equal((await practiceQuestions(db)).length, 2);
+});
+
+test("says so when the chosen topics have no questions", async () => {
+  await save("art", "one");
+  assert.equal((await fetchPath("/v1/practice?topics=film")).status, 404);
+});

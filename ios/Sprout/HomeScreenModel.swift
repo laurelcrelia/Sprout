@@ -13,9 +13,15 @@ final class HomeScreenModel {
     private let source: any QuestionSource
     private let progress: any ProgressStore
 
-    init(source: any QuestionSource, progress: any ProgressStore) {
+    private let practiceChoice: any PracticeChoiceStore
+
+    init(
+        source: any QuestionSource, progress: any ProgressStore,
+        practiceChoice: any PracticeChoiceStore = UserDefaultsPracticeChoiceStore()
+    ) {
         self.source = source
         self.progress = progress
+        self.practiceChoice = practiceChoice
         overview = RoundOverview(days: [], records: [], today: Day(.now))
     }
 
@@ -45,10 +51,10 @@ final class HomeScreenModel {
     }
 
     func round(for day: Day) -> RoundScreenModel {
-        RoundScreenModel(day: day, source: source, progress: progress)
+        RoundScreenModel(day: day, source: source, progress: progress, practiceChoice: practiceChoice)
     }
 
     func practice() -> PracticeScreenModel {
-        PracticeScreenModel(source: source)
+        PracticeScreenModel(source: source, choice: practiceChoice)
     }
 }

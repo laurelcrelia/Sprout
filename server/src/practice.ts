@@ -57,8 +57,43 @@ export async function collectPracticeQuestions(db: D1Database): Promise<void> {
   if (inserts.length > 0) await db.batch(inserts);
 }
 
-/** A few random questions. Looks them up by number, so it stays fast however many there are. */
-export async function practiceQuestions(db: D1Database): Promise<Question[]> {
+/** The topics that have practice questions, in alphabetical order. */
+export async function practiceTopics(db: D1Database): Promise<string[]> {
+  const { results } = await db
+    .prepare("SELECT DISTINCT topic FROM practice_questions ORDER BY topic")
+    .all<{ topic: string }>();
+  return results.map((row) => row.topic);
+}
+
+type Row = { id: number; topic: string; prompt: string; content: string };
+
+/** A few random questions, from the given topics if there are any, otherwise from everything. */
+export async function practiceQuestions(db: D1Database, topics: string[] = []): Promise<Question[]> {
+  if (topics.length === 0) return randomQuestions(db);
+  const { results } = await db
+    .prepare(
+      `SELECT id, topic, prompt, content FROM practice_questions
+       WHERE topic IN (SELECT value FROM json_each(?)) ORDER BY random() LIMIT ?`,
+    )
+    .bind(JSON.stringify(topics), SERVED_AT_ONCE)
+    .all<Row>();
+  return results.map(toQuestion);
+}
+
+function toQuestion(row: Row): Question {
+  return {
+    id: `practice-${row.id}`,
+    type: "multiple_choice",
+    topic: row.topic,
+    prompt: row.prompt,
+    content: JSON.parse(row.content),
+    explanation: "",
+    source,
+  };
+}
+
+/** Looks them up by number, so it stays fast however many there are. */
+async function randomQuestions(db: D1Database): Promise<Question[]> {
   const last = (await db.prepare("SELECT max(id) AS last FROM practice_questions").first<number>("last")) ?? 0;
   const ids = new Set<number>();
   while (ids.size < Math.min(SERVED_AT_ONCE, last)) ids.add(1 + Math.floor(Math.random() * last));
@@ -69,14 +104,6 @@ export async function practiceQuestions(db: D1Database): Promise<Question[]> {
        WHERE id IN (SELECT value FROM json_each(?)) ORDER BY random()`,
     )
     .bind(JSON.stringify([...ids]))
-    .all<{ id: number; topic: string; prompt: string; content: string }>();
-  return results.map((row) => ({
-    id: `practice-${row.id}`,
-    type: "multiple_choice",
-    topic: row.topic,
-    prompt: row.prompt,
-    content: JSON.parse(row.content),
-    explanation: "",
-    source,
-  }));
+    .all<Row>();
+  return results.map(toQuestion);
 }
