@@ -43,6 +43,22 @@ The server uses Claude to write questions from Wikipedia articles, and checks ea
 
 The model, the number of questions a day, the spending limit and the topics are in `server/src/generation/settings.ts`.
 
+## Questions players report
+
+Players can report a question as wrong or unclear. To see the reported questions, most reported first, run this in the `server` folder (sign in with `npx wrangler login` first if asked):
+
+```
+npm run reports
+```
+
+To remove a question and its reports, put its `id` from that list in place of `QUESTION_ID`:
+
+```
+npx wrangler d1 execute DB --remote --command "DELETE FROM questions WHERE id = 'QUESTION_ID'"
+```
+
+If the question was in a round, that round is left with one question fewer.
+
 ## The online server
 
 It runs on [Cloudflare](https://dash.cloudflare.com) at <https://sprout.sprout-quiz.workers.dev/v1/questions/latest> and writes questions by itself every day. When a change to the server is merged, GitHub tests it and puts it online. You can follow this under **Actions > Deploy server** on GitHub, where **Run workflow** tries again.

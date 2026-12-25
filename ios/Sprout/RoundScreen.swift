@@ -54,7 +54,8 @@ private struct PlayingView: View {
                 .padding([.horizontal, .top], 24)
                 QuestionPage(
                     question: question, result: play.results[question.id],
-                    nextTitle: play.isLastQuestion ? "See your result" : "Next question"
+                    nextTitle: play.isLastQuestion ? "See your result" : "Next question",
+                    onReport: { try await model.report(question, reason: $0) }
                 ) {
                     model.answer(correctly: $0)
                 } onNext: {

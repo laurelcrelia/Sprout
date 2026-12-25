@@ -9,4 +9,7 @@ public protocol QuestionSource: Sendable {
 
     /// A few random questions, for playing on after the round. Some may come back another time.
     func practiceQuestions() async throws -> [Question]
+
+    /// Tells the server a question is wrong or unclear. Throws if it didn't get there.
+    func send(_ report: QuestionReport) async throws
 }

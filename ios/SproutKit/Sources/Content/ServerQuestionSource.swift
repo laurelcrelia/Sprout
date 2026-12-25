@@ -38,6 +38,20 @@ public struct ServerQuestionSource: QuestionSource {
         return try Self.practiceQuestions(from: data, response: response)
     }
 
+    public func send(_ report: QuestionReport) async throws {
+        let (_, response) = try await session.data(for: Self.request(for: report, server: server))
+        let code = Self.status(of: response)
+        guard code == 201 else { throw UnexpectedStatus(code: code) }
+    }
+
+    static func request(for report: QuestionReport, server: URL) throws -> URLRequest {
+        var request = URLRequest(url: server.appending(path: "v1/reports"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(report)
+        return request
+    }
+
     static func roundDays(from data: Data, response: URLResponse) throws -> [Day] {
         try decode(RoundDays.self, from: data, response: response).days
     }

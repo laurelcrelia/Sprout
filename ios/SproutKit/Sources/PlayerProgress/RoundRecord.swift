@@ -12,7 +12,7 @@ public struct RoundRecord: Codable, Equatable, Sendable {
     }
 
     public let day: Day
-    public let questionCount: Int
+    public private(set) var questionCount: Int
     public private(set) var answers: [Answer] = []
 
     public init(day: Day, questionCount: Int) {
@@ -26,6 +26,12 @@ public struct RoundRecord: Codable, Equatable, Sendable {
     /// Whether each answered question was right, by question ID.
     public var results: [String: Bool] {
         Dictionary(answers.map { ($0.questionID, $0.isCorrect) }) { first, _ in first }
+    }
+
+    /// Follows the round if a question was removed from it, so the round can still be finished.
+    public mutating func update(toQuestionIDs ids: [String]) {
+        questionCount = ids.count
+        answers.removeAll { !ids.contains($0.questionID) }
     }
 
     /// Only the first answer to a question counts.

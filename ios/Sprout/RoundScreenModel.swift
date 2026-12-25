@@ -35,7 +35,7 @@ final class RoundScreenModel {
 
     func load() async {
         // The first result is kept, and shows without a connection.
-        let record = isReplay ? nil : savedRecord
+        var record = isReplay ? nil : savedRecord
         if let record, record.isFinished {
             state = .finished(record)
             return
@@ -47,6 +47,9 @@ final class RoundScreenModel {
                 state = .notReady
                 return
             }
+            let saved = record
+            record?.update(toQuestionIDs: round.questions.map(\.id))
+            if let record, record != saved { save(record) }
             let play = RoundPlay(round, results: record?.results ?? [:])
             state = play.current == nil ? .finished(finishedRecord(of: play)) : .playing(play)
         } catch {
@@ -78,11 +81,11 @@ final class RoundScreenModel {
 
         var record = savedRecord ?? newRecord(for: play.round)
         record.add(questionID: question.id, isCorrect: isCorrect)
-        do {
-            try progress.save(record)
-        } catch {
-            Logger().error("Couldn't save progress: \(error)")
-        }
+        save(record)
+    }
+
+    func report(_ question: Question, reason: QuestionReport.Reason) async throws {
+        try await source.send(QuestionReport(questionId: question.id, reason: reason))
     }
 
     func moveOn() {
@@ -92,6 +95,14 @@ final class RoundScreenModel {
             state = .finished(finishedRecord(of: play))
         } else {
             state = .playing(play)
+        }
+    }
+
+    private func save(_ record: RoundRecord) {
+        do {
+            try progress.save(record)
+        } catch {
+            Logger().error("Couldn't save progress: \(error)")
         }
     }
 

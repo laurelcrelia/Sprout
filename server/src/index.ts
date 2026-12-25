@@ -5,6 +5,7 @@ import { Store } from "./generation/store.ts";
 import { Wikipedia } from "./generation/wikipedia.ts";
 import { collectPracticeQuestions, practiceQuestions } from "./practice.ts";
 import { latestQuestion } from "./questions.ts";
+import { REASONS, saveReport } from "./reports.ts";
 import { planRounds, roundDays, roundFor } from "./rounds.ts";
 
 export default {
@@ -12,6 +13,16 @@ export default {
     const { pathname, searchParams } = new URL(request.url);
     const day = pathname.match(/^\/v1\/rounds\/(\d{4}-\d{2}-\d{2})$/)?.[1];
     const others = ["/v1/rounds", "/v1/practice", "/v1/questions/latest"];
+    if (pathname === "/v1/reports") {
+      if (request.method !== "POST") return problem(405, "Method not allowed", { Allow: "POST" });
+      const body = (await request.json().catch(() => null)) as { questionId?: unknown; reason?: unknown } | null;
+      if (typeof body?.questionId !== "string" || typeof body.reason !== "string" || !REASONS.includes(body.reason)) {
+        return problem(400, "Send questionId and a reason of wrong or unclear");
+      }
+      return (await saveReport(env.DB, body.questionId, body.reason))
+        ? json({}, 201)
+        : problem(404, "No such question");
+    }
     if (!day && !others.includes(pathname)) return problem(404, "Not found");
     if (request.method !== "GET") return problem(405, "Method not allowed", { Allow: "GET" });
 

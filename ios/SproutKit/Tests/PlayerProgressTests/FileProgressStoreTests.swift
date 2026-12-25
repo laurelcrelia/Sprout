@@ -72,3 +72,15 @@ private func emptyFolder() -> URL {
     let aside = try #require(files.first { $0.hasPrefix("progress-unreadable") })
     #expect(try Data(contentsOf: folder.appending(path: aside)) == Data("broken".utf8))
 }
+
+@Test func aRoundCanBeFinishedAfterAQuestionIsRemoved() {
+    var record = RoundRecord(day: day, questionCount: 3)
+    record.add(questionID: "a", isCorrect: true)
+    record.add(questionID: "b", isCorrect: false)
+    record.update(toQuestionIDs: ["a", "b"])
+    #expect(record.isFinished)
+
+    record.update(toQuestionIDs: ["a", "c"])
+    #expect(record.results == ["a": true])
+    #expect(!record.isFinished)
+}

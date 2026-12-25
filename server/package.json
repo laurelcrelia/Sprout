@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "wrangler d1 migrations apply DB --local && wrangler dev",
     "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "reports": "wrangler d1 execute DB --remote --command \"SELECT q.id, count(*) AS reports, group_concat(DISTINCT r.reason) AS reasons, q.prompt FROM question_reports r JOIN questions q ON q.id = r.question_id GROUP BY q.id ORDER BY reports DESC\"",
     "sample": "wrangler d1 migrations apply DB --local && node scripts/sample.ts",
     "check": "wrangler types && tsc",
     "test": "node --test"
