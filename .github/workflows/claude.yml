@@ -10,11 +10,20 @@ on:
   pull_request_review:
     types: [submitted]
 
+# No access by default. The job below asks for what it needs.
+permissions: {}
+
 jobs:
   claude:
-    if: contains(github.event.comment.body || github.event.review.body, '@claude')
+    # Only Laurel can start a run, even if the repository becomes public or gains collaborators.
+    if: >-
+      github.actor == 'laurelcrelia' &&
+      contains(github.event.comment.body || github.event.review.body, '@claude')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    # One run at a time on each issue or pull request.
+    concurrency:
+      group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
     permissions:
       contents: write
       pull-requests: write
@@ -22,11 +31,17 @@ jobs:
       id-token: write
       actions: read # read test results on pull requests
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 1
-      - uses: anthropics/claude-code-action@v1
+      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           additional_permissions: |
             actions: read
+          # acceptEdits: Claude may edit files, but any command not allowed here is refused.
+          # Add the exact test command with --allowedTools once the app has one.
+          claude_args: |
+            --permission-mode acceptEdits
+            --model sonnet
+            --max-turns 50

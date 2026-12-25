@@ -1,0 +1,17 @@
+# Secrets and signing files
+.env
+.env.*
+*.p8
+*.p12
+*.mobileprovision
+
+# Personal Claude settings
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Xcode and Swift
+.DS_Store
+.build/
+build/
+DerivedData/
+xcuserdata/
