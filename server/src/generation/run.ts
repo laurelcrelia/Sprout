@@ -1,0 +1,133 @@
+import { type Candidate, findProblem } from "./candidate.ts";
+import type { QuestionAI, Quiz, Verdict } from "./claude.ts";
+import { MAX_RUN_COST_USD, type Settings, topics } from "./settings.ts";
+import type { Rejection, Store } from "./store.ts";
+import type { Article, ArticleSource } from "./wikipedia.ts";
+
+interface Tools {
+  store: Store;
+  articles: ArticleSource;
+  ai: QuestionAI;
+  settings: Settings;
+}
+
+export type Outcome =
+  | "enough for today"
+  | "spending limit reached"
+  | "article not suitable"
+  | "done"
+  | `failed: ${string}`;
+
+/** Writes questions from one article, checks them and saves the good ones. */
+export async function writeQuestions({ store, articles, ai, settings }: Tools): Promise<Outcome> {
+  const today = await store.today();
+  if (today.questions >= settings.questionsPerDay) return "enough for today";
+  if (today.spentUsd + MAX_RUN_COST_USD > settings.dailySpendLimitUsd) {
+    return "spending limit reached";
+  }
+
+  const topic = await topicWithFewestQuestions(store);
+  const runId = await store.startRun(topic.id, MAX_RUN_COST_USD);
+  let title: string | null = null;
+  let kept = 0;
+  const rejected: Rejection[] = [];
+  let outcome: Outcome;
+
+  try {
+    title = await pickArticle(store, articles, topic);
+    const article = await articles.article(title);
+    if (article) {
+      const good = await writeAndCheck(article, topic.id, { store, ai, settings }, rejected);
+      await store.saveQuestions(runId, topic.id, article, good);
+      kept = good.length;
+      outcome = "done";
+    } else {
+      outcome = "article not suitable";
+    }
+    await store.markUsed(title);
+  } catch (error) {
+    // The article stays unused, so it can be tried again another time.
+    outcome = `failed: ${error instanceof Error ? error.message : String(error)}`;
+  }
+
+  await store.finishRun(runId, { article: title, outcome, kept, rejected, costUsd: ai.costUsd });
+  return outcome;
+}
+
+async function topicWithFewestQuestions(store: Store) {
+  const counts = await store.questionsPerTopic();
+  const count = (topic: (typeof topics)[number]) => counts.get(topic.id) ?? 0;
+  return topics.reduce((fewest, topic) => (count(topic) < count(fewest) ? topic : fewest));
+}
+
+async function pickArticle(
+  store: Store,
+  articles: ArticleSource,
+  topic: (typeof topics)[number],
+): Promise<string> {
+  const saved = await store.randomUnusedArticle(topic.id);
+  if (saved) return saved;
+  await store.addArticles(topic.id, await articles.titles(topic.articleList));
+  const added = await store.randomUnusedArticle(topic.id);
+  if (!added) throw new Error(`Every article about ${topic.id} has been used`);
+  return added;
+}
+
+async function writeAndCheck(
+  article: Article,
+  topic: string,
+  { store, ai, settings }: Omit<Tools, "articles">,
+  rejected: Rejection[],
+): Promise<{ candidate: Candidate; quiz: Quiz }[]> {
+  const written = await ai.write(article, topic, settings.candidatesPerArticle);
+  const drafts = written.flatMap((candidate) => {
+    const problem = findProblem(candidate, article);
+    if (problem) rejected.push({ prompt: candidate.prompt, reason: problem });
+    return problem ? [] : [{ candidate, quiz: toQuiz(candidate) }];
+  });
+  if (drafts.length === 0) return [];
+
+  const verdicts = await ai.answerBlind(
+    article,
+    drafts.map((draft) => draft.quiz),
+    await store.earlierPrompts(topic),
+  );
+  const answered = drafts.filter((draft, index) => {
+    const reason = rejectionReason(draft.candidate, draft.quiz, verdicts[index]!);
+    if (reason) rejected.push({ prompt: draft.candidate.prompt, reason });
+    return !reason;
+  });
+  if (answered.length === 0) return [];
+
+  const supported = await ai.supports(
+    article,
+    answered.map(({ candidate }) => `${candidate.prompt} ${candidate.answer}. ${candidate.explanation}`),
+  );
+  return answered.filter((draft, index) => {
+    if (!supported[index]) {
+      rejected.push({
+        prompt: draft.candidate.prompt,
+        reason: "has an explanation the article doesn't support",
+      });
+    }
+    return supported[index];
+  });
+}
+
+function rejectionReason(candidate: Candidate, quiz: Quiz, verdict: Verdict): string | null {
+  if (verdict.pickedIndex === null || quiz.choices[verdict.pickedIndex] !== candidate.answer) {
+    return "the checker didn't reach the same answer";
+  }
+  if (!verdict.clear) return "is unclear";
+  if (!verdict.suitsAllAges) return "doesn't suit all ages";
+  if (verdict.repeatsEarlierQuestion) return "repeats an earlier question";
+  if (!verdict.worthAsking) return "isn't worth asking";
+  return null;
+}
+
+/** Puts the answer in a random place among the choices. */
+function toQuiz(candidate: Candidate): Quiz {
+  const choices = [...candidate.wrongAnswers];
+  choices.splice(Math.floor(Math.random() * (choices.length + 1)), 0, candidate.answer);
+  return { prompt: candidate.prompt, choices };
+}

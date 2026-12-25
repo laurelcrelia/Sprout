@@ -1,0 +1,197 @@
+import assert from "node:assert/strict";
+import { after, beforeEach, test } from "node:test";
+import { type Candidate, findProblem } from "../src/generation/candidate.ts";
+import type { QuestionAI, Verdict } from "../src/generation/claude.ts";
+import { writeQuestions } from "../src/generation/run.ts";
+import { MAX_RUN_COST_USD, settings, topics } from "../src/generation/settings.ts";
+import { Store } from "../src/generation/store.ts";
+import type { Article, ArticleSource } from "../src/generation/wikipedia.ts";
+import { startPlatform } from "./platform.ts";
+
+const platform = await startPlatform();
+after(() => platform.dispose());
+beforeEach(() => platform.reset());
+
+const article: Article = {
+  title: "Honey",
+  url: "https://en.wikipedia.org/wiki/Honey",
+  text: "Honey is made by bees. Sealed honey can keep for thousands of years without spoiling.",
+};
+
+const good: Candidate = {
+  prompt: "Which food can keep for thousands of years if it stays sealed?",
+  answer: "Honey",
+  wrongAnswers: ["Butter", "Bread", "Cheese"],
+  explanation: "Sealed honey can last for thousands of years without going bad. Bees make it.",
+  quote: "Sealed honey can keep for thousands of years",
+};
+
+const approve: Verdict = {
+  pickedIndex: 0,
+  clear: true,
+  worthAsking: true,
+  suitsAllAges: true,
+  repeatsEarlierQuestion: false,
+};
+
+class FakeArticles implements ArticleSource {
+  listed = ["Honey", "Bread", "Tea"];
+  found: Article | null = article;
+  async titles() {
+    return this.listed;
+  }
+  async article() {
+    return this.found;
+  }
+}
+
+/** Picks the right answer unless told otherwise. */
+class FakeAI implements QuestionAI {
+  costUsd = 0;
+  candidates = [good];
+  verdict: Partial<Verdict> = {};
+  supported = true;
+  earlierPrompts: string[] = [];
+  failure: Error | null = null;
+
+  async write() {
+    this.costUsd += 0.001;
+    if (this.failure) throw this.failure;
+    return this.candidates;
+  }
+  async answerBlind(_: Article, quizzes: { choices: string[] }[], earlierPrompts: string[]) {
+    this.costUsd += 0.001;
+    this.earlierPrompts = earlierPrompts;
+    return quizzes.map(({ choices }) => ({
+      ...approve,
+      pickedIndex: choices.indexOf(good.answer),
+      ...this.verdict,
+    }));
+  }
+  async supports(_: Article, explanations: string[]) {
+    this.costUsd += 0.001;
+    return explanations.map(() => this.supported);
+  }
+}
+
+const store = new Store(platform.env.DB);
+const run = (ai: QuestionAI, articles: ArticleSource = new FakeArticles()) =>
+  writeQuestions({ store, articles, ai, settings });
+const rows = async (sql: string): Promise<any[]> => (await platform.env.DB.prepare(sql).all()).results;
+
+test("saves a question that passes every check, with its source", async () => {
+  assert.equal(await run(new FakeAI()), "done");
+  const [saved] = await rows("SELECT * FROM questions WHERE run_id IS NOT NULL");
+  const content = JSON.parse(saved.content);
+  assert.equal(content.choices[content.answerIndex], "Honey");
+  assert.equal(content.choices.length, 4);
+  assert.equal(saved.source_url, article.url);
+  assert.equal(saved.type, "multiple_choice");
+});
+
+test("records what a run kept and cost, and uses the article up", async () => {
+  await run(new FakeAI());
+  const [saved] = await rows("SELECT * FROM generation_runs");
+  assert.equal(saved.kept, 1);
+  assert.ok(Math.abs(saved.cost_usd - 0.003) < 1e-9);
+  assert.equal((await rows("SELECT * FROM articles WHERE used_at IS NOT NULL")).length, 1);
+});
+
+const rejections: [string, Partial<Verdict>][] = [
+  ["the checker picks another answer", { pickedIndex: null }],
+  ["it is unclear", { clear: false }],
+  ["it isn't worth asking", { worthAsking: false }],
+  ["it doesn't suit all ages", { suitsAllAges: false }],
+  ["it repeats an earlier question", { repeatsEarlierQuestion: true }],
+];
+for (const [reason, verdict] of rejections) {
+  test(`rejects a question when ${reason}`, async () => {
+    const ai = new FakeAI();
+    ai.verdict = verdict;
+    assert.equal(await run(ai), "done");
+    assert.equal((await rows("SELECT * FROM questions WHERE run_id IS NOT NULL")).length, 0);
+    const [saved] = await rows("SELECT * FROM generation_runs");
+    assert.equal(JSON.parse(saved.rejected).length, 1);
+  });
+}
+
+test("rejects a question when the article doesn't support its explanation", async () => {
+  const ai = new FakeAI();
+  ai.supported = false;
+  await run(ai);
+  assert.equal((await rows("SELECT * FROM questions WHERE run_id IS NOT NULL")).length, 0);
+});
+
+test("tells the checker about earlier questions on the topic", async () => {
+  await run(new FakeAI());
+  const [{ topic }] = await rows("SELECT topic FROM questions WHERE run_id IS NOT NULL");
+  // Other topics have more questions now, so the same topic comes up again.
+  for (const other of topics.filter(({ id }) => id !== topic)) {
+    for (let i = 0; i < 3; i++) {
+      await platform.env.DB.prepare(
+        `INSERT INTO questions (id, type, topic, prompt, content, explanation, source_title, source_url)
+         VALUES (?, 'multiple_choice', ?, 'Other?', '{}', '', '', '')`,
+      ).bind(`${other.id}-${i}`, other.id).run();
+    }
+  }
+  const ai = new FakeAI();
+  await run(ai);
+  assert.deepEqual(ai.earlierPrompts, [good.prompt]);
+});
+
+test("stops when the day's questions are written", async () => {
+  await platform.env.DB.prepare(
+    "INSERT INTO generation_runs (topic, kept, cost_usd) VALUES ('history', ?, 0)",
+  ).bind(settings.questionsPerDay).run();
+  assert.equal(await run(new FakeAI()), "enough for today");
+});
+
+test("never starts a run that could pass the daily spending limit", async () => {
+  await platform.env.DB.prepare(
+    "INSERT INTO generation_runs (topic, cost_usd) VALUES ('history', ?)",
+  ).bind(settings.dailySpendLimitUsd - MAX_RUN_COST_USD + 0.0001).run();
+  const ai = new FakeAI();
+  assert.equal(await run(ai), "spending limit reached");
+  assert.equal(ai.costUsd, 0);
+});
+
+test("starts again the next day", async () => {
+  await platform.env.DB.prepare(
+    "INSERT INTO generation_runs (topic, kept, cost_usd, started_at) VALUES ('history', 99, 9, '2020-01-01T00:00:00.000Z')",
+  ).run();
+  assert.equal(await run(new FakeAI()), "done");
+});
+
+test("keeps saved questions and counts the cost when Claude fails", async () => {
+  const ai = new FakeAI();
+  ai.failure = new Error("overloaded");
+  assert.equal(await run(ai), "failed: overloaded");
+  assert.equal((await rows("SELECT * FROM questions")).length, 1);
+  const [saved] = await rows("SELECT * FROM generation_runs");
+  assert.equal(saved.cost_usd, 0.001);
+  assert.equal((await rows("SELECT * FROM articles WHERE used_at IS NOT NULL")).length, 0);
+});
+
+test("skips an article that is missing or too short, without paying for it", async () => {
+  const articles = new FakeArticles();
+  articles.found = null;
+  const ai = new FakeAI();
+  assert.equal(await run(ai, articles), "article not suitable");
+  assert.equal(ai.costUsd, 0);
+});
+
+const problems: [string, Partial<Candidate>][] = [
+  ["needs three wrong answers", { wrongAnswers: ["Butter", "Bread"] }],
+  ["repeats a choice", { wrongAnswers: ["Butter", "honey ", "Bread"] }],
+  ["has an empty choice", { wrongAnswers: ["Butter", " ", "Bread"] }],
+  ["gives away the answer", { prompt: "How long can honey keep if it stays sealed?" }],
+  ["quotes words that are not in the article", { quote: "Honey was invented in 1850 by a baker" }],
+  ["has a bad length", { prompt: "?".repeat(201) }],
+  ["has an explanation of a bad length", { explanation: "Because." }],
+];
+test("accepts a sound candidate", () => assert.equal(findProblem(good, article), null));
+for (const [problem, change] of problems) {
+  test(`finds a candidate that ${problem}`, () => {
+    assert.equal(findProblem({ ...good, ...change }, article), problem);
+  });
+}

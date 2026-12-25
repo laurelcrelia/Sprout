@@ -18,6 +18,7 @@ An iPhone app that makes learning general knowledge fun: history, geography, cul
 The app must stay easy to expand, maintain and scale. No questions are built into the app: it gets them from the server.
 
 - **Server**: Cloudflare Worker in TypeScript with a D1 database. It stores questions ahead of time and shares them between all players. Paid AI keys live only here, as secrets.
+- **Question writing** (`server/src/generation`): an hourly job writes questions from one Wikipedia article and saves only those that pass every check. `generation_runs` records what each run kept, rejected and cost.
 - **Content** (`SproutKit`): what a question is and where it comes from.
 - **Quiz rules** (`SproutKit`): checking answers, scoring, streaks. Each question type is its own piece.
 - **Progress** (not built yet): what the player has done, saved on the phone.
@@ -28,6 +29,7 @@ Rules that keep it that way:
 - Content, Quiz rules and Progress must not import SwiftUI or UIKit, so their tests can run without an iPhone simulator.
 - Screens reach questions and progress only through protocols, so either can change where it is stored.
 - Players update the app late or never. Within `/v1/`, only add to what the server sends; never rename or remove. Update `shared/` with it.
+- Never raise the spending limit or change the AI model in `settings.ts` without asking Laurel.
 - Never edit a database migration that has been merged. Add a new one.
 - A change to the saved progress format must keep existing progress readable.
 - Ask Laurel before adding a third-party dependency, another online service or accounts.
