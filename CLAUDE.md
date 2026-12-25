@@ -19,9 +19,10 @@ The app must stay easy to expand, maintain and scale. No questions are built int
 
 - **Server**: Cloudflare Worker in TypeScript with a D1 database. It stores questions ahead of time and shares them between all players. Paid AI keys live only here, as secrets.
 - **Question writing** (`server/src/generation`): an hourly job writes questions from one Wikipedia article and saves only those that pass every check. `generation_runs` records what each run kept, rejected and cost.
+- **Daily rounds** (`server/src/rounds.ts`): the hourly job puts 5 unused questions from at least 3 topics in each day's round, a day ahead. Everyone gets the same round.
 - **Content** (`SproutKit`): what a question is and where it comes from.
 - **Quiz rules** (`SproutKit`): checking answers, scoring, streaks. Each question type is its own piece.
-- **Progress** (not built yet): what the player has done, saved on the phone.
+- **Progress** (`PlayerProgress` in `SproutKit`): what the player has done, saved on the phone.
 - **Screens** (`ios/Sprout`): native SwiftUI, what the player sees. No quiz rules here.
 
 Rules that keep it that way:

@@ -3,20 +3,7 @@ import Testing
 
 @testable import Content
 
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
-
-/// The server's tests check that it sends exactly this file.
-private let sample = try! Data(
-    contentsOf: URL(filePath: #filePath).appending(path: "../../../../../shared/sample-question.json")
-        .standardized)
-
-private func response(_ code: Int) -> HTTPURLResponse {
-    HTTPURLResponse(
-        url: URL(string: "https://sprout.test")!, statusCode: code, httpVersion: nil,
-        headerFields: nil)!
-}
+private let sample = try! Data(contentsOf: shared("sample-question.json"))
 
 private func sampleReplacing(_ old: String, with new: String) -> Data {
     let text = String(decoding: sample, as: UTF8.self)
@@ -25,7 +12,7 @@ private func sampleReplacing(_ old: String, with new: String) -> Data {
 }
 
 @Test func readsWhatTheServerSends() throws {
-    let question = try ServerQuestionSource.question(from: sample, response: response(200))
+    let question = try JSONDecoder().decode(Question.self, from: sample)
     #expect(question.id == "sample-1")
     #expect(question.topic == "geography")
     #expect(question.source.url.host() == "whc.unesco.org")
@@ -34,12 +21,6 @@ private func sampleReplacing(_ old: String, with new: String) -> Data {
         return
     }
     #expect(content.choices[content.answerIndex] == "Russia")
-}
-
-@Test func reportsServerErrors() {
-    #expect(throws: ServerQuestionSource.UnexpectedStatus(code: 500)) {
-        try ServerQuestionSource.question(from: sample, response: response(500))
-    }
 }
 
 @Test func rejectsQuestionTypesItDoesNotKnow() {

@@ -1,14 +1,17 @@
 import Content
+import Foundation
+import PlayerProgress
 import SwiftUI
 
 @main
 struct SproutApp: App {
-    @State private var model = QuestionScreenModel(
-        source: ServerQuestionSource(server: serverAddress))
+    @State private var model = RoundScreenModel(
+        source: ServerQuestionSource(server: serverAddress),
+        progress: FileProgressStore(folder: .applicationSupportDirectory))
 
     var body: some Scene {
         WindowGroup {
-            QuestionScreen(model: model)
+            RoundScreen(model: model)
         }
     }
 

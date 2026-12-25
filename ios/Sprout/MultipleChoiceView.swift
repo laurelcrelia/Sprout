@@ -5,7 +5,10 @@ import SwiftUI
 struct MultipleChoiceView: View {
     @State private var attempt: MultipleChoiceAttempt
 
-    init(_ question: MultipleChoice) {
+    private let onAnswer: (Bool) -> Void
+
+    init(_ question: MultipleChoice, onAnswer: @escaping (Bool) -> Void) {
+        self.onAnswer = onAnswer
         _attempt = State(initialValue: MultipleChoiceAttempt(question))
     }
 
@@ -14,6 +17,7 @@ struct MultipleChoiceView: View {
             ForEach(Array(attempt.question.choices.enumerated()), id: \.offset) { index, choice in
                 Button {
                     attempt.choose(index)
+                    if let isCorrect = attempt.isCorrect { onAnswer(isCorrect) }
                 } label: {
                     HStack {
                         Text(choice)

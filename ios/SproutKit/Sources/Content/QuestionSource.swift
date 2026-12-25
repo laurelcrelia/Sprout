@@ -1,4 +1,6 @@
 /// Where questions come from. Screens use this, never a specific source.
 public protocol QuestionSource: Sendable {
-    func latestQuestion() async throws -> Question
+    /// The round for a day, or the newest earlier one if that day's isn't ready.
+    /// `nil` if there is no round at all yet.
+    func round(for day: Day) async throws -> Round?
 }
