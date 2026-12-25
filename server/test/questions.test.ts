@@ -1,33 +1,12 @@
 import assert from "node:assert/strict";
-import { readdir, readFile } from "node:fs/promises";
-import { after, before, beforeEach, test } from "node:test";
-import { getPlatformProxy } from "wrangler";
+import { readFile } from "node:fs/promises";
+import { after, beforeEach, test } from "node:test";
 import worker from "../src/index.ts";
+import { serverFolder, startPlatform } from "./platform.ts";
 
-const serverFolder = new URL("..", import.meta.url);
-let platform: Awaited<ReturnType<typeof getPlatformProxy<{ DB: any }>>>;
-
-before(async () => {
-  platform = await getPlatformProxy({
-    configPath: new URL("wrangler.jsonc", serverFolder).pathname,
-    persist: false,
-  });
-});
-
+const platform = await startPlatform();
 after(() => platform.dispose());
-
-// Each test starts from what the migrations create.
-beforeEach(async () => {
-  const { DB } = platform.env;
-  await DB.prepare("DROP TABLE IF EXISTS questions").run();
-  const folder = new URL("migrations/", serverFolder);
-  for (const file of (await readdir(folder)).sort()) {
-    const sql = (await readFile(new URL(file, folder), "utf8")).replace(/^--.*$/gm, "");
-    for (const statement of sql.split(/;\s*$/m).filter((part) => part.trim())) {
-      await DB.prepare(statement).run();
-    }
-  }
-});
+beforeEach(() => platform.reset());
 
 const get = (path: string, init?: RequestInit) =>
   worker.fetch(new Request(`https://sprout.test${path}`, init) as any, platform.env as any);
