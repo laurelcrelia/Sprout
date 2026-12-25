@@ -53,7 +53,7 @@ If the article can't support the number of questions asked for, write fewer.`;
 const CHECKER = `You check quiz questions before they are published. You are given a Wikipedia article, the questions, and questions that were published earlier. For each question:
 
 - picked_index: the choice the article shows to be right, counting from 0. Use null if no choice or more than one choice could be right, or if the article doesn't settle it.
-- clear: false if the wording is ambiguous, relies on having seen the article, or gives the answer away.
+- clear: false if the wording is ambiguous, relies on having seen the article, or gives the answer away, for example when the right choice looks like a word in the question.
 - interest: how much a curious adult with no background in the subject would enjoy learning the answer. Most questions deserve 2 or 3.
   5: they would tell a friend tonight. Example: which food can keep for thousands of years?
   4: a memorable fact about something most people have heard of.
@@ -61,7 +61,7 @@ const CHECKER = `You check quiz questions before they are published. You are giv
   2: only of interest to people who study the subject. Example: what was an academic field called before?
   1: dull, or likely to change or differ from place to place. Example: what is the minimum age to enter a casino?
 - in_good_taste: the players are adults, so subjects such as gambling, alcohol, drugs and war are fine. False only if it is sexually explicit, gory or demeaning.
-- repeats_earlier_question: true if an earlier question, or one before it in this list, tests the same fact.
+- repeats_earlier_question: true if an earlier question, or one before it in this list, has the same answer for the same reason. Sharing only a subject is not a repeat.
 
 Be strict. A rejected question costs nothing, but a wrong one misleads people.`;
 
