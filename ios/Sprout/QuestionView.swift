@@ -6,6 +6,8 @@ struct QuestionView: View {
     let question: Question
     /// Called once, with whether the answer was right.
     let onAnswer: (Bool) -> Void
+    /// Shown below the choices once there is an answer.
+    var story: StoryView?
 
     var body: some View {
         ScrollView {
@@ -20,6 +22,7 @@ struct QuestionView: View {
                 case .multipleChoice(let content):
                     MultipleChoiceView(content, onAnswer: onAnswer)
                 }
+                story.id(StoryView.scrollID)
             }
             .padding(24)
             .frame(maxWidth: .infinity, alignment: .leading)
