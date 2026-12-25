@@ -15,9 +15,11 @@ permissions: {}
 jobs:
   build-issue:
     # "planned" is GitHub's category for Todo. Only Laurel can start a run.
+    # Without an earlier status the issue is new, so nothing starts until its card is moved.
     if: >-
       github.actor == 'laurelcrelia' &&
       github.event.status.category == 'planned' &&
+      github.event.changes.status.from != null &&
       github.event.issue.state == 'open'
     runs-on: ubuntu-26.04 # same as checks.yml, so the tests run the same way
     timeout-minutes: 45
