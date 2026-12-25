@@ -1,19 +1,10 @@
 import Content
-import Foundation
 import Testing
 
 @testable import QuizRules
 
 private func round() throws -> Round {
-    let questions = ["a", "b", "c"].map { id in
-        """
-        {"id": "\(id)", "type": "multiple_choice", "topic": "history", "prompt": "?",
-         "content": {"choices": ["A", "B"], "answerIndex": 0}, "explanation": "",
-         "source": {"title": "", "url": "https://sprout.test"}}
-        """
-    }
-    let json = #"{"day": "2026-12-31", "questions": [\#(questions.joined(separator: ","))]}"#
-    return try JSONDecoder().decode(Round.self, from: Data(json.utf8))
+    Round(day: Day(rawValue: "2026-12-31"), questions: try questions("a", "b", "c"))
 }
 
 @Test func goesThroughEveryQuestion() throws {

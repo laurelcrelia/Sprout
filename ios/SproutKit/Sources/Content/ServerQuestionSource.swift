@@ -26,10 +26,42 @@ public struct ServerQuestionSource: QuestionSource {
         return try Self.round(from: data, response: response)
     }
 
+    public func practiceQuestions() async throws -> [Question] {
+        let (data, response) = try await session.data(from: server.appending(path: "v1/practice"))
+        return try Self.practiceQuestions(from: data, response: response)
+    }
+
     static func round(from data: Data, response: URLResponse) throws -> Round? {
-        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-        if code == 404 { return nil }
+        if status(of: response) == 404 { return nil }
+        return try decode(Round.self, from: data, response: response)
+    }
+
+    static func practiceQuestions(from data: Data, response: URLResponse) throws -> [Question] {
+        try decode(PracticeQuestions.self, from: data, response: response).questions
+    }
+
+    private static func decode<Value: Decodable>(
+        _ type: Value.Type, from data: Data, response: URLResponse
+    ) throws -> Value {
+        let code = status(of: response)
         guard code == 200 else { throw UnexpectedStatus(code: code) }
-        return try JSONDecoder().decode(Round.self, from: data)
+        return try JSONDecoder().decode(type, from: data)
+    }
+
+    private static func status(of response: URLResponse) -> Int {
+        (response as? HTTPURLResponse)?.statusCode ?? 0
+    }
+}
+
+private struct PracticeQuestions: Decodable {
+    let questions: [Question]
+
+    private enum CodingKeys: CodingKey {
+        case questions
+    }
+
+    init(from decoder: any Decoder) throws {
+        questions = try decoder.container(keyedBy: CodingKeys.self)
+            .decodeReadableQuestions(forKey: .questions)
     }
 }
