@@ -258,8 +258,27 @@ const problems: [string, Partial<Candidate>][] = [
   ["gives away the answer", { prompt: "How long can honey keep if it stays sealed?" }],
   ["quotes words that are not in the article", { quote: "Honey was invented in 1850 by a baker" }],
   ["has a bad length", { prompt: "?".repeat(201) }],
+  [
+    "points to something it doesn't name",
+    { prompt: "What material is the Cloisters Cross, a crucifix from this period, carved from?" },
+  ],
+  [
+    "points to something it doesn't name",
+    { prompt: "In which German city is the famous Shrine of the Three Kings, a reliquary from this period, kept?" },
+  ],
+  ["points to something it doesn't name", { explanation: "Sealed honey was prized in this era, and bees make it." }],
+  ["points to something it doesn't name", { prompt: "Who won the war that ended in a truce?" }],
   ["has an explanation of a bad length", { explanation: "Because." }],
 ];
+test("accepts questions that name their period or place", () => {
+  for (const prompt of [
+    "What material is the Cloisters Cross, a Romanesque crucifix, carved from?",
+    "Which food kept in the 1800s can still last thousands of years if it stays sealed?",
+    "Which food survived the Roman Empire and can keep for thousands of years?",
+  ]) {
+    assert.equal(findProblem({ ...good, prompt }, article), null, prompt);
+  }
+});
 test("accepts a sound candidate", () => assert.equal(findProblem(good, article), null));
 for (const [problem, change] of problems) {
   test(`finds a candidate that ${problem}`, () => {

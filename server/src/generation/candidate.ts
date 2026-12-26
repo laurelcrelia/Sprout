@@ -52,6 +52,7 @@ function sliderStep(min: number, max: number): number {
 export function findProblem(candidate: Candidate, article: Article): string | null {
   const problem = candidate.number ? numberProblem(candidate, candidate.number) : choiceProblem(candidate);
   if (problem) return problem;
+  if (pointsAtSomethingUnnamed(candidate)) return "points to something it doesn't name";
   const quote = normalize(candidate.quote);
   if (quote.length < 15 || !normalize(article.text).includes(quote)) {
     return "quotes words that are not in the article";
@@ -99,6 +100,22 @@ function choiceProblem(candidate: Candidate): string | null {
   }
   if (` ${normalize(candidate.prompt)} `.includes(` ${choices[0]} `)) return "gives away the answer";
   return null;
+}
+
+const THINGS =
+  "period|era|age|epoch|time|century|decade|city|town|country|nation|region|area|place|war|battle|conflict|empire|dynasty|kingdom|movement|style|culture|civilization|man|woman|ruler|king|queen|leader|event";
+const THIS_THING = new RegExp(`\\b(this|these|such a|the same) (${THINGS})s?\\b`, "iu");
+const THE_THING = new RegExp(`\\bthe (${THINGS})s?\\b`, "iu");
+
+/**
+ * Whether the question or its explanation says "this period", "this city" or "the war" without
+ * naming it. The AI checker has the article, so it knows what is meant. Players don't.
+ */
+function pointsAtSomethingUnnamed({ prompt, explanation }: Candidate): boolean {
+  if (THIS_THING.test(prompt) || THIS_THING.test(explanation)) return true;
+  // "the war" is fine when the question names something, such as a capitalised word or a year.
+  const named = /\p{L}\s+\p{Lu}|\p{N}/u.test(prompt);
+  return !named && THE_THING.test(prompt);
 }
 
 /** Ignores differences in case, spacing and punctuation. */

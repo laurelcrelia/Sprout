@@ -45,6 +45,7 @@ Write questions that:
 - teach something people would enjoy telling a friend: a surprising origin, a striking comparison, a turning point, a strange but true detail
 - make sense to someone who has never studied the subject, so avoid academic terms, scholars' definitions, lists of dates and rules that differ from place to place
 - can be understood without having seen the article, so never say "according to the article"
+- name what they are about: never say "this period", "this era", "this city" or "the war" for something the question doesn't name, because the player hasn't read the article. Write "Romanesque art" or "Cologne" in full, in the explanation too
 - have exactly one right answer, stated in the article
 - have wrong answers of the same kind and similar length as the right one, believable but clearly wrong to someone who knows
 - stay true for years, so avoid current office holders, populations, prices and records that are often broken
@@ -67,7 +68,7 @@ const CHECKER = `You check quiz questions before they are published. You are giv
 
 - picked_index: for a multiple-choice question, the choice the article shows to be right, counting from 0. Use null if no choice or more than one choice could be right, or if the article doesn't settle it. Always null for a guess-the-number question.
 - picked_number: for a guess-the-number question (it has a "slider"), the whole number the article gives as the answer, or null if the article doesn't settle it. Give the exact number, and a negative one for a year BC. Always null for a multiple-choice question.
-- clear: false if the wording is ambiguous, relies on having seen the article, or gives the answer away, for example when the right choice looks like a word in the question.
+- clear: false if the wording is ambiguous, relies on having seen the article, points to something it doesn't name (such as "this period", "this city" or "the war", where only the article says which), or gives the answer away, for example when the right choice looks like a word in the question.
 - interest: how much a curious adult with no background in the subject would enjoy learning the answer. Most questions deserve 2 or 3.
   5: they would tell a friend tonight. Example: which food can keep for thousands of years?
   4: a memorable fact about something most people have heard of.
