@@ -52,8 +52,8 @@ struct HomeScreen: View {
                         Label("Your topics", systemImage: "chart.bar")
                     }
                 }
-                if !model.overview.earlier.isEmpty {
-                    Section("Earlier days") {
+                if !model.overview.earlier.isEmpty || model.overview.today != nil {
+                    Section("Calendar") {
                         EarlierDaysCalendar(overview: model.overview, today: Day(.now)) {
                             path = [$0]
                         }

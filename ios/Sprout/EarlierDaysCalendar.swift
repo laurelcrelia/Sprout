@@ -2,7 +2,7 @@ import Content
 import PlayerProgress
 import SwiftUI
 
-/// Earlier days as a month calendar, with buttons to go back to earlier months.
+/// Today and earlier days as a month calendar, with buttons to go back to earlier months.
 struct EarlierDaysCalendar: View {
     let overview: RoundOverview
     let today: Day
@@ -95,7 +95,9 @@ struct EarlierDaysCalendar: View {
                     onOpen(cell.day)
                 } label: {
                     Label {
-                        Text("\(cell.number): \(cell.status.map(describe) ?? "")")
+                        Text(
+                            "\(cell.isToday ? "Today, " : "")\(cell.number): \(cell.status.map(describe) ?? "")"
+                        )
                     } icon: {
                         Image(systemName: cell.status.map(symbol) ?? "circle")
                     }
@@ -174,11 +176,17 @@ private struct DayCell: View {
         }
         .frame(maxWidth: .infinity, minHeight: 44)
         .background(.quaternary.opacity(cell.hasRound ? 0.6 : 0.2), in: .rect(cornerRadius: 8))
+        .overlay {
+            if cell.isToday {
+                RoundedRectangle(cornerRadius: 8).strokeBorder(.primary, lineWidth: 2)
+            }
+        }
     }
 
     private var label: String {
         let date = cell.day.date()?.formatted(.dateTime.day().month(.wide)) ?? "\(cell.number)"
-        guard let status = cell.status else { return date }
-        return "\(date), \(describe(status))"
+        let day = cell.isToday ? "Today, \(date)" : date
+        guard let status = cell.status else { return day }
+        return "\(day), \(describe(status))"
     }
 }

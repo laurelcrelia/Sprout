@@ -1,7 +1,7 @@
 import Content
 import Foundation
 
-/// One month of earlier days, laid out in weeks.
+/// One month of days up to and including today, laid out in weeks.
 public struct RoundCalendar: Equatable, Sendable {
     public enum Status: Equatable, Sendable {
         case finished
@@ -13,8 +13,9 @@ public struct RoundCalendar: Equatable, Sendable {
     public struct Cell: Equatable, Sendable, Identifiable {
         public let day: Day
         public let number: Int
-        /// `nil` for today and days after it, which aren't earlier days.
+        /// `nil` for days after today, and for today if its round isn't ready yet.
         public let status: Status?
+        public let isToday: Bool
 
         public var id: Day { day }
         /// Only days with a round can be opened.
@@ -29,10 +30,10 @@ public struct RoundCalendar: Equatable, Sendable {
     /// The first of the month, for showing its name.
     public var firstDay: Day { Day(rawValue: Self.raw(year, month, 1)) }
 
-    /// The months from the oldest earlier day to the month before today's, or today's if
-    /// it has earlier days. Newest first. Empty if there are no earlier days.
+    /// The months from the oldest day with a round to today's. Newest first.
+    /// Empty if there are no days to show.
     public static func months(for overview: RoundOverview, today: Day) -> [RoundCalendar] {
-        guard let oldest = overview.earlier.last?.day, let start = parts(of: oldest),
+        guard let oldest = (overview.earlier.last ?? overview.today)?.day, let start = parts(of: oldest),
             let end = parts(of: today)
         else { return [] }
         var result: [RoundCalendar] = []
@@ -48,7 +49,8 @@ public struct RoundCalendar: Equatable, Sendable {
     public init(year: Int, month: Int, overview: RoundOverview, today: Day) {
         self.year = year
         self.month = month
-        let entries = Dictionary(overview.earlier.map { ($0.day, $0) }) { first, _ in first }
+        let shown = overview.earlier + [overview.today].compactMap { $0 }
+        let entries = Dictionary(shown.map { ($0.day, $0) }) { first, _ in first }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
         let first = calendar.date(from: DateComponents(year: year, month: month, day: 1))!
@@ -58,10 +60,15 @@ public struct RoundCalendar: Equatable, Sendable {
         var places: [Cell?] = Array(repeating: nil, count: offset)
         for number in 1...length {
             let day = Day(rawValue: Self.raw(year, month, number))
-            let status: Status? =
-                day < today
-                ? Self.status(of: entries[day]) : nil
-            places.append(Cell(day: day, number: number, status: status))
+            let status: Status?
+            if day < today {
+                status = Self.status(of: entries[day])
+            } else if day == today {
+                status = entries[day].map { Self.status(of: $0) }
+            } else {
+                status = nil
+            }
+            places.append(Cell(day: day, number: number, status: status, isToday: day == today))
         }
         while places.count % 7 != 0 { places.append(nil) }
         weeks = stride(from: 0, to: places.count, by: 7).map { Array(places[$0..<$0 + 7]) }

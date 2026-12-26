@@ -33,8 +33,32 @@ private func overview(days: [String], records: [RoundRecord] = []) -> RoundOverv
     #expect(status(2) == .started)
     #expect(status(3) == .finished)
     #expect(status(4) == .notPlayed)
-    #expect(status(10) == nil)
     #expect(status(11) == nil)
+}
+
+@Test func showsTodayWithItsStatusAndMarksIt() {
+    var started = RoundRecord(day: today, questionCount: 2)
+    started.add(questionID: "a", isCorrect: true)
+    func cells(_ o: RoundOverview) -> [RoundCalendar.Cell] {
+        RoundCalendar(year: 2026, month: 12, overview: o, today: today)
+            .weeks.flatMap { $0 }.compactMap { $0 }
+    }
+    let notPlayed = cells(overview(days: ["2026-12-10"]))
+    #expect(notPlayed[9].status == .notPlayed && notPlayed[9].isToday && notPlayed[9].hasRound)
+    #expect(notPlayed.filter(\.isToday).count == 1)
+    #expect(cells(overview(days: ["2026-12-10"], records: [started]))[9].status == .started)
+}
+
+@Test func leavesTodayEmptyWhenItsRoundIsNotReady() {
+    let cells = RoundCalendar(
+        year: 2026, month: 12, overview: overview(days: ["2026-12-02"]), today: today
+    ).weeks.flatMap { $0 }.compactMap { $0 }
+    #expect(cells[9].status == nil && !cells[9].hasRound)
+}
+
+@Test func showsTodaysMonthWhenOnlyTodayHasARound() {
+    let months = RoundCalendar.months(for: overview(days: ["2026-12-10"]), today: today)
+    #expect(months.map(\.month) == [12])
 }
 
 @Test func listsMonthsNewestFirstWithoutGaps() {
