@@ -1,12 +1,12 @@
 import PlayerProgress
 import SwiftUI
 
-/// How the player does in each topic of the daily rounds.
-struct TopicsScreen: View {
+/// How the player does in each topic of the daily rounds, as sections of the profile list.
+struct TopicsSection: View {
     let summary: TopicSummary
 
     var body: some View {
-        List {
+        Section("Topics") {
             if summary.topics.isEmpty {
                 Text(
                     summary.unknownTopicCount == 0
@@ -30,13 +30,10 @@ struct TopicsScreen: View {
                 .accessibilityElement(children: .combine)
             }
             if summary.unknownTopicCount > 0, !summary.topics.isEmpty {
-                Section {
-                    Text("Some earlier answers aren't shown, because the topic wasn't saved then.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
+                Text("Some earlier answers aren't shown, because the topic wasn't saved then.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
         }
-        .navigationTitle("Your topics")
     }
 }

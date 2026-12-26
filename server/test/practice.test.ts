@@ -48,6 +48,56 @@ test("collects questions, with the answer among the choices", async () => {
   assert.deepEqual([...choices].sort(), ["Hokkaido", "Honshu", "Kyushu", "Shikoku"]);
 });
 
+const statement = {
+  type: "boolean",
+  category: "History",
+  question: "Rome%20was%20founded%20in%20753%20BC.",
+  correct_answer: "False",
+  incorrect_answers: ["True"],
+};
+const fill = (prefix: string, total: number, topic: string, content: string) =>
+  db
+    .prepare(
+      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${total})
+       INSERT INTO practice_questions (topic, prompt, content, level) SELECT ?, ? || i, ?, 'easy' FROM n`,
+    )
+    .bind(topic, prefix, content)
+    .run();
+
+test("collects true or false questions, True first, with a prompt that says so", async () => {
+  const fetched = triviaAnswers([
+    statement,
+    { ...statement, question: "Another", correct_answer: "True", incorrect_answers: ["False"] },
+  ]);
+  await collectPracticeQuestions(db);
+  assert.ok(!String(fetched.mock.calls[0]!.arguments[0]).includes("type="));
+  const questions = await practiceQuestions(db, ["history"]);
+  const byPrompt = new Map(questions.map((q) => [q.prompt, q]));
+  assert.deepEqual(byPrompt.get("True or false: Rome was founded in 753 BC.")!.content, {
+    choices: ["True", "False"],
+    answerIndex: 1,
+  });
+  assert.deepEqual(byPrompt.get("True or false: Another")!.content, {
+    choices: ["True", "False"],
+    answerIndex: 0,
+  });
+  assert.equal(byPrompt.get("True or false: Another")!.source.title, "Open Trivia Database");
+});
+
+test("asks only for the kind that is still short, and keeps only that kind", async () => {
+  await fill("t", 500, "art", '{"choices":["True","False"],"answerIndex":0}');
+  const fetched = triviaAnswers([statement, islands]);
+  await collectPracticeQuestions(db);
+  assert.ok(String(fetched.mock.calls[0]!.arguments[0]).includes("type=multiple"));
+  assert.equal(await count(), 501);
+
+  await fill("m", 1500, "film", '{"choices":["a","b","c","d"],"answerIndex":0}');
+  await db.prepare("DELETE FROM practice_questions WHERE topic = 'art'").run();
+  fetched.mock.resetCalls();
+  await collectPracticeQuestions(db);
+  assert.ok(String(fetched.mock.calls[0]!.arguments[0]).includes("type=boolean"));
+});
+
 test("saves a question only once", async () => {
   triviaAnswers([islands]);
   await collectPracticeQuestions(db);
@@ -71,6 +121,7 @@ test("stops asking for more once there are enough", async () => {
        INSERT INTO practice_questions (topic, prompt, content, level) SELECT 'art', i, '{}', 'easy' FROM n`,
     )
     .run();
+  await fill("t", 500, "art", '{"choices":["True","False"],"answerIndex":0}');
   const fetched = triviaAnswers([islands]);
   await collectPracticeQuestions(db);
   assert.equal(fetched.mock.callCount(), 0);
@@ -150,6 +201,12 @@ test("saves the level of a question", async () => {
   triviaAnswers([{ ...islands, difficulty: "hard" }]);
   await collectPracticeQuestions(db);
   assert.equal(await levelOfOnlyQuestion(), "hard");
+});
+
+test("saves the level of a true or false question too", async () => {
+  triviaAnswers([{ ...statement, difficulty: "medium" }]);
+  await collectPracticeQuestions(db);
+  assert.equal(await levelOfOnlyQuestion(), "medium");
 });
 
 test("adds the level to a question saved before levels, and keeps one it has", async () => {
