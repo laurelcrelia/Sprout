@@ -66,7 +66,10 @@ struct QuestionPage: View {
                 } else if showsCredit {
                     Credit()
                         .padding(.horizontal, 24)
+                        .padding(.top, 4)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        // Keeps answers that scroll behind it from showing through.
+                        .background(Color(.systemBackground), ignoresSafeAreaEdges: .bottom)
                 }
             }
     }
