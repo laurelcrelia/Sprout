@@ -6,8 +6,7 @@ import SwiftUI
 struct MapTapView: View {
     @State private var attempt: MapTapAttempt
     @State private var tapped: CLLocationCoordinate2D?
-    /// Starts as far out as the map goes, so the opening view gives nothing away.
-    /// The whole world, or as much of it as fits.
+    /// Starts with the whole world, or as much of it as fits, so the opening view gives nothing away.
     @State private var camera = MapCameraPosition.region(
         MKCoordinateRegion(
             center: CLLocationCoordinate2D(latitude: 0, longitude: 0),
@@ -28,7 +27,8 @@ struct MapTapView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             MapReader { proxy in
-                Map(position: $camera) {
+                // Once answered, the map lets go of touches so the page can scroll past it.
+                Map(position: $camera, interactionModes: attempt.isCorrect == nil ? .all : []) {
                     // When the answer is right, the two pins would cover each other.
                     if let tapped, attempt.isCorrect != true {
                         Marker("Your answer", coordinate: tapped).tint(.red)
@@ -39,8 +39,6 @@ struct MapTapView: View {
                 }
                 // Satellite pictures, because every other style has the names of places on it.
                 .mapStyle(.imagery)
-                // Once answered, the map lets go of touches so the page can scroll past it.
-                .mapInteractionModes(attempt.isCorrect == nil ? .all : [])
                 .onTapGesture { point in
                     guard attempt.isCorrect == nil, let coordinate = proxy.convert(point, from: .local)
                     else { return }
