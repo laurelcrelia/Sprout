@@ -27,7 +27,9 @@ export default {
     if (request.method !== "GET") return problem(405, "Method not allowed", { Allow: "GET" });
 
     if (day) {
-      const round = await roundFor(env.DB, day);
+      // Versions of the app that send no types get multiple choice only.
+      const types = searchParams.get("types");
+      const round = await roundFor(env.DB, day, types === null ? undefined : types.split(","));
       return round ? json(round) : problem(404, "No round yet");
     }
     if (pathname === "/v1/rounds") {

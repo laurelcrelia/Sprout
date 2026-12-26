@@ -16,6 +16,9 @@ public struct Question: Identifiable, Equatable, Sendable {
         case numberGuess(NumberGuess)
     }
 
+    /// The `type` of every kind of question this version can read. Add one here with each new `Kind`.
+    public static let knownTypes = ["multiple_choice", "map_tap", "put_in_order", "number_guess"]
+
     /// The right answer in words, to show after a wrong one.
     public var answer: String {
         switch kind {

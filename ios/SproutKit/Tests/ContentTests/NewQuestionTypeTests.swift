@@ -112,3 +112,7 @@ private func decode(_ file: String) throws -> Question {
     let read = try JSONDecoder().decode(Wrapper.self, from: Data(round.utf8))
     #expect(read.questions.map(\.id) == ["b"])
 }
+
+@Test func tellsTheServerEveryTypeItCanRead() {
+    #expect(Set(Question.knownTypes) == ["multiple_choice", "map_tap", "put_in_order", "number_guess"])
+}

@@ -1,4 +1,4 @@
-import { type Candidate, numberContent } from "./candidate.ts";
+import { type Candidate, numberContent, orderContent, placeContent } from "./candidate.ts";
 import type { Quiz } from "./claude.ts";
 import type { Article } from "./wikipedia.ts";
 
@@ -98,13 +98,23 @@ export class Store {
       questions.map(({ candidate, quiz }) =>
         insert.bind(
           crypto.randomUUID(),
-          candidate.number ? "number_guess" : "multiple_choice",
+          candidate.number
+            ? "number_guess"
+            : candidate.place
+              ? "map_tap"
+              : candidate.order
+                ? "put_in_order"
+                : "multiple_choice",
           topic,
           quiz.prompt,
           JSON.stringify(
             candidate.number
               ? numberContent(candidate.number)
-              : { choices: quiz.choices, answerIndex: quiz.choices!.indexOf(candidate.answer) },
+              : candidate.place
+                ? placeContent(candidate.place)
+                : candidate.order
+                  ? orderContent(candidate.order)
+                  : { choices: quiz.choices, answerIndex: quiz.choices!.indexOf(candidate.answer) },
           ),
           candidate.explanation,
           `${article.title}, Wikipedia`,
