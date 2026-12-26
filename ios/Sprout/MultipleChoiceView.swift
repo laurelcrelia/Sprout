@@ -16,6 +16,7 @@ struct MultipleChoiceView: View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(Array(attempt.question.choices.enumerated()), id: \.offset) { index, choice in
                 Button {
+                    guard attempt.chosenIndex == nil else { return }
                     attempt.choose(index)
                     if let isCorrect = attempt.isCorrect { onAnswer(isCorrect) }
                 } label: {
@@ -27,16 +28,33 @@ struct MultipleChoiceView: View {
                     }
                     .font(.headline)
                     .padding()
-                    .background(.quaternary, in: .rect(cornerRadius: 16))
+                    .background(rowFill(for: index), in: .rect(cornerRadius: 16))
+                    .overlay {
+                        if let colour = highlight(for: index) {
+                            RoundedRectangle(cornerRadius: 16).strokeBorder(colour, lineWidth: 3)
+                        }
+                    }
+                    // Only the other answers fade.
+                    .opacity(attempt.chosenIndex == nil || highlight(for: index) != nil ? 1 : 0.5)
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .disabled(attempt.chosenIndex != nil)
             }
         }
         .sensoryFeedback(trigger: attempt.isCorrect) { _, isCorrect in
             isCorrect.map { $0 ? .success : .error }
         }
+    }
+
+    /// Green for the right answer, red for the player's wrong one, once answered.
+    private func highlight(for index: Int) -> Color? {
+        guard let chosen = attempt.chosenIndex else { return nil }
+        if index == attempt.question.answerIndex { return .green }
+        return index == chosen ? .red : nil
+    }
+
+    private func rowFill(for index: Int) -> AnyShapeStyle {
+        highlight(for: index).map { AnyShapeStyle($0.opacity(0.2)) } ?? AnyShapeStyle(.quaternary)
     }
 
     @ViewBuilder
