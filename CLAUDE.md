@@ -8,8 +8,10 @@ An iPhone app that makes learning general knowledge fun: history, geography, cul
 |---|---|---|
 | `ios/Sprout` | The app's screens | On a Mac: `xcodebuild build -quiet -project ios/Sprout.xcodeproj -scheme Sprout -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO` |
 | `ios/SproutKit` | Content and quiz rules, no screens | `swift test --package-path ios/SproutKit` |
-| `server` | Sends questions to the app | In `server`: `npm ci`, then `npm run check` and `npm test` |
+| `server` | Sends questions to the app | `cd server`, then `npm ci`, `npm run check` and `npm test` |
 | `shared` | An example of what the server sends, tested on both sides | |
+
+Run each command on its own, exactly as written, without `&&`, pipes or extra options: Claude's runs on GitHub refuse anything else. Go back to the main folder with `cd` before the Swift tests.
 
 `README.md` says how to run the app and the server together.
 
@@ -44,6 +46,7 @@ Rules that keep it that way:
 - To work on an issue, follow `.claude/skills/work-issue/SKILL.md`.
 - Moving an issue to Todo starts Claude on it, and so does assigning a person to an issue in Backlog. Leave both to Laurel.
 - One issue per pull request. Suggest unrelated improvements as new issues.
+- One pull request per issue. Fix problems found in an open pull request from Claude on that pull request's own branch, even if another Claude run or session opened it. Laurel has agreed to this. Don't open a replacement. Fetch the branch first and never force-push.
 - New or changed rules need tests. Never skip or weaken a test to make it pass.
 - SwiftUI only builds on a Mac. If you are running on Linux, say in the pull request that the app itself was not built.
 - Every question needs an explanation and a source someone can check. Never invent a source. The exception is practice questions from Open Trivia Database, which have neither: credit the database and its licence (CC BY-SA 4.0) wherever they are shown.
