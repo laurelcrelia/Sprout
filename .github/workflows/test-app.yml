@@ -1,0 +1,25 @@
+# Taps through the app on GitHub's Macs when Laurel adds the `test-app` label to a pull request.
+# Only then, because Mac time uses up GitHub's free minutes about ten times faster.
+name: Test app
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-app-${{ github.ref }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+
+jobs:
+  test-app:
+    if: github.actor == 'laurelcrelia' && github.event.label.name == 'test-app'
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ios/Scripts/test-app.sh
