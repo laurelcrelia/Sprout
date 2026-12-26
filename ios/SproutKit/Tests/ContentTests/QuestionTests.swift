@@ -37,3 +37,9 @@ private func sampleReplacing(_ old: String, with new: String) -> Data {
             Question.self, from: sampleReplacing("\"answerIndex\": 2", with: "\"answerIndex\": 4"))
     }
 }
+
+@Test func onlyOpenTriviaDatabaseQuestionsNeedItsCredit() throws {
+    #expect(!(try JSONDecoder().decode(Question.self, from: sample)).isFromOpenTriviaDatabase)
+    let borrowed = sampleReplacing("https://whc.unesco.org/en/list/754", with: "https://opentdb.com")
+    #expect(try JSONDecoder().decode(Question.self, from: borrowed).isFromOpenTriviaDatabase)
+}
