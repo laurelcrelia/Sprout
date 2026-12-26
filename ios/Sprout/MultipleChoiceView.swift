@@ -6,9 +6,15 @@ struct MultipleChoiceView: View {
     @State private var attempt: MultipleChoiceAttempt
 
     private let onAnswer: (Bool) -> Void
+    /// Asks the page to bring a row into view, moving no more than needed.
+    private let show: (Int) -> Void
 
-    init(_ question: MultipleChoice, onAnswer: @escaping (Bool) -> Void) {
+    init(
+        _ question: MultipleChoice, onAnswer: @escaping (Bool) -> Void,
+        show: @escaping (Int) -> Void
+    ) {
         self.onAnswer = onAnswer
+        self.show = show
         _attempt = State(initialValue: MultipleChoiceAttempt(question))
     }
 
@@ -40,6 +46,12 @@ struct MultipleChoiceView: View {
                 }
                 .buttonStyle(.plain)
             }
+        }
+        .onChange(of: attempt.chosenIndex) { _, chosen in
+            guard let chosen else { return }
+            // The lower of the player's answer and the right one, which the result bar could cover.
+            // Waits until the bar is laid out.
+            Task { show(max(chosen, attempt.question.answerIndex)) }
         }
         .sensoryFeedback(trigger: attempt.isCorrect) { _, isCorrect in
             isCorrect.map { $0 ? .success : .error }

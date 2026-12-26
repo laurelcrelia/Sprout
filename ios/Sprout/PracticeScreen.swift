@@ -23,11 +23,8 @@ struct PracticeScreen: View {
                     }
                 } else if let question = model.play.current {
                     VStack(spacing: 0) {
-                        Label("Practice · doesn't change your daily result", systemImage: Mode.practiceIcon)
-                            .font(.footnote.bold())
-                            .foregroundStyle(Mode.practiceColor)
-                            .padding(.top, 8)
-                        if let few = model.fewMatches {
+                        // Only with the first question. Stays until the next one, so nothing moves on answering.
+                        if let few = model.fewMatches, isFirstQuestion {
                             Text("Only \(few) \(few == 1 ? "question matches" : "questions match") your choice so far, so you will see \(few == 1 ? "it" : "them") again.")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
@@ -35,12 +32,14 @@ struct PracticeScreen: View {
                                 .padding(.horizontal)
                                 .padding(.top, 4)
                         }
-                        QuestionPage(question: question, result: model.play.currentResult) {
+                        QuestionPage(
+                            question: question, result: model.play.currentResult,
+                            showsCredit: question.isFromOpenTriviaDatabase
+                        ) {
                             model.answer(correctly: $0)
                         } onNext: {
                             Task { await model.moveOn() }
                         }
-                        if question.isFromOpenTriviaDatabase { Credit() }
                     }
                 } else if model.noMatches {
                     ContentUnavailableView {
@@ -60,7 +59,10 @@ struct PracticeScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Back to start") { dismiss() }
+                    Button { dismiss() } label: {
+                        Image(systemName: "chevron.left")
+                    }
+                    .accessibilityLabel("Back to start")
                 }
                 if !model.isChoosing && model.topicsLoaded {
                     ToolbarItem(placement: .primaryAction) {
@@ -84,6 +86,10 @@ struct PracticeScreen: View {
         } actions: {
             TryAgainButton(action: tryAgain)
         }
+    }
+
+    private var isFirstQuestion: Bool {
+        model.play.answeredCount == (model.play.currentResult == nil ? 0 : 1)
     }
 
     private var title: String {
@@ -130,6 +136,9 @@ private struct PracticeChoiceList: View {
                 }
                 .frame(maxWidth: .infinity)
                 .bold()
+            } footer: {
+                // Said once, here, so the questions themselves have more room.
+                Text(Mode.practiceNote)
             }
         }
     }
@@ -144,17 +153,5 @@ private struct PracticeChoiceList: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
-    }
-}
-
-/// The licence of Open Trivia Database asks for this.
-private struct Credit: View {
-    var body: some View {
-        Text(
-            "Questions from [Open Trivia Database](https://opentdb.com), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)"
-        )
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .padding(.vertical, 8)
     }
 }

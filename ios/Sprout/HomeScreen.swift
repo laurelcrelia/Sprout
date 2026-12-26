@@ -20,17 +20,8 @@ struct HomeScreen: View {
                         }
                     }
                 }
+                // Today's round is a card of its own.
                 Section {
-                    Image("Logo")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 44, height: 44)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .accessibilityLabel("Sprout logo")
-                        .frame(maxWidth: .infinity)
-                        .listRowBackground(Color.clear)
-                }
-                Section("Today") {
                     if let today = model.overview.today {
                         TodayCard(record: today.record) { path = [today.day] }
                     } else if model.isLoading {
@@ -40,6 +31,8 @@ struct HomeScreen: View {
                         Text("Today's round isn't ready yet.")
                             .foregroundStyle(.secondary)
                     }
+                }
+                Section {
                     Button {
                         isPractising = true
                     } label: {
@@ -48,11 +41,16 @@ struct HomeScreen: View {
                                 .foregroundStyle(Mode.practiceColor)
                             Text(Mode.practiceNote)
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.primary.opacity(0.7))
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(.rect)
                     }
+                    .buttonStyle(.plain)
                     .accessibilityLabel("Practise")
                     .accessibilityHint(Mode.practiceNote)
+                }
+                Section {
                     NavigationLink {
                         ProfileScreen(profile: model.profile, topics: model.topics)
                     } label: {
@@ -68,6 +66,23 @@ struct HomeScreen: View {
                 }
             }
             .navigationTitle("Sprout")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                // The logo sits next to the title instead of in a row of its own.
+                ToolbarItem(placement: .principal) {
+                    HStack(spacing: 8) {
+                        Image("Logo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 28, height: 28)
+                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .accessibilityHidden(true)
+                        Text("Sprout").font(.headline)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
+                }
+            }
             .navigationDestination(for: Day.self) { day in
                 RoundDestination(model: model.round(for: day))
             }
@@ -104,9 +119,12 @@ private struct TodayCard: View {
 
     private var isFinished: Bool { record?.isFinished ?? false }
 
+    /// Dark enough for white text in light and dark mode alike.
+    private static let green = Color(red: 0.118, green: 0.482, blue: 0.204)
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("Today's round", systemImage: Mode.dailyIcon)
+            Label("Today", systemImage: Mode.dailyIcon)
                 .font(isFinished ? .headline : .title2.bold())
                 .foregroundStyle(isFinished ? Color.primary : Color.white)
             Text(status)
@@ -123,12 +141,14 @@ private struct TodayCard: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.white)
-                .foregroundStyle(Mode.dailyColor)
+                .foregroundStyle(Self.green)
                 .controlSize(.large)
             }
         }
         .padding(.vertical, 6)
-        .listRowBackground(isFinished ? nil : Mode.dailyColor)
+        .listRowBackground(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(isFinished ? Color(.secondarySystemGroupedBackground) : Self.green))
     }
 
     private var status: String {
