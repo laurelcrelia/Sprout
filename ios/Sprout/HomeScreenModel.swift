@@ -59,6 +59,6 @@ final class HomeScreenModel {
     }
 
     func practice() -> PracticeScreenModel {
-        PracticeScreenModel(source: source, choice: practiceChoice)
+        PracticeScreenModel(source: source, progress: progress, choice: practiceChoice)
     }
 }

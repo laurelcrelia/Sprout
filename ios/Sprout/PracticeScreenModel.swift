@@ -26,9 +26,14 @@ final class PracticeScreenModel {
     private var loadNumber = 0
     private let source: any QuestionSource
     private let choice: any PracticeChoiceStore
+    private let progress: any ProgressStore
+    /// Rounds already fetched, so that practice asks for each one only once.
+    private var earlierRounds: [Day: Round] = [:]
+    private static let fromEarlierRounds = 3
 
-    init(source: any QuestionSource, choice: any PracticeChoiceStore) {
+    init(source: any QuestionSource, progress: any ProgressStore, choice: any PracticeChoiceStore) {
         self.source = source
+        self.progress = progress
         self.choice = choice
         chosenTopics = choice.load()
         chosenLevel = choice.loadLevel()
@@ -88,8 +93,11 @@ final class PracticeScreenModel {
         couldNotLoad = false
         let number = loadNumber
         do {
-            let questions = try await source.practiceQuestions(topics: chosenTopics, level: chosenLevel)
+            var questions = try await source.practiceQuestions(topics: chosenTopics, level: chosenLevel)
             guard number == loadNumber else { return }
+            let earlier = await questionsFromEarlierRounds()
+            guard number == loadNumber else { return }
+            questions = (questions + earlier).shuffled()
             if play.current == nil {
                 noMatches = questions.isEmpty
                 let isNarrowed = chosenLevel != .mix || !chosenTopics.isEmpty
@@ -101,6 +109,22 @@ final class PracticeScreenModel {
             couldNotLoad = true
         }
         isLoading = false
+    }
+
+    /// A few map, put-in-order and guess-the-number questions from one finished round.
+    /// Nothing when there are none, or when the round can't be fetched.
+    private func questionsFromEarlierRounds() async -> [Question] {
+        guard chosenLevel == .mix else { return [] }
+        let records = (try? progress.records()) ?? []
+        guard let day = EarlierRoundQuestions.finishedDays(in: records).randomElement() else { return [] }
+        if earlierRounds[day] == nil {
+            // A stand-in for a round that isn't ready would be another day's, which may not be finished.
+            guard let round = try? await source.round(for: day), round.day == day else { return [] }
+            earlierRounds[day] = round
+        }
+        let found = EarlierRoundQuestions.practiceQuestions(
+            from: earlierRounds[day]!, topics: chosenTopics, level: chosenLevel)
+        return Array(found.shuffled().prefix(Self.fromEarlierRounds))
     }
 
     func answer(correctly isCorrect: Bool) {

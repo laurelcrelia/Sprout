@@ -34,6 +34,9 @@ public struct Question: Identifiable, Equatable, Sendable {
         if case .numberGuess = kind { true } else { false }
     }
 
+    /// Whether the licence of Open Trivia Database asks for a credit with this question.
+    public var isFromOpenTriviaDatabase: Bool { source.url.host() == "opentdb.com" }
+
     public struct Source: Decodable, Equatable, Sendable {
         public let title: String
         public let url: URL

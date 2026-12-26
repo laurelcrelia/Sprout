@@ -40,7 +40,7 @@ struct PracticeScreen: View {
                         } onNext: {
                             Task { await model.moveOn() }
                         }
-                        Credit()
+                        if question.isFromOpenTriviaDatabase { Credit() }
                     }
                 } else if model.noMatches {
                     ContentUnavailableView {

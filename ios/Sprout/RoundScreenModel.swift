@@ -75,7 +75,7 @@ final class RoundScreenModel {
 
     /// Practice never changes the round or its result.
     func practice() -> PracticeScreenModel {
-        PracticeScreenModel(source: source, choice: practiceChoice)
+        PracticeScreenModel(source: source, progress: progress, choice: practiceChoice)
     }
 
     func answer(correctly isCorrect: Bool) {
