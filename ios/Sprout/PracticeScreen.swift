@@ -23,8 +23,8 @@ struct PracticeScreen: View {
                     }
                 } else if let question = model.play.current {
                     VStack(spacing: 0) {
-                        // Once, at the start, not above every question.
-                        if let few = model.fewMatches, model.play.answeredCount == 0 {
+                        // Only with the first question. Stays until the next one, so nothing moves on answering.
+                        if let few = model.fewMatches, isFirstQuestion {
                             Text("Only \(few) \(few == 1 ? "question matches" : "questions match") your choice so far, so you will see \(few == 1 ? "it" : "them") again.")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
@@ -86,6 +86,10 @@ struct PracticeScreen: View {
         } actions: {
             TryAgainButton(action: tryAgain)
         }
+    }
+
+    private var isFirstQuestion: Bool {
+        model.play.answeredCount == (model.play.currentResult == nil ? 0 : 1)
     }
 
     private var title: String {

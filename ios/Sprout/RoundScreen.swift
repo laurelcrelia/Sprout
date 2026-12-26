@@ -87,7 +87,7 @@ private struct ResultView: View {
                 Button {
                     isPractising = true
                 } label: {
-                    Label("Practise with other questions", systemImage: Mode.practiceIcon)
+                    Label("Practise more", systemImage: Mode.practiceIcon)
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
@@ -100,7 +100,7 @@ private struct ResultView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
-                .tint(.secondary)
+                .tint(Mode.dailyColor)
                 .controlSize(.large)
             }
             .padding(.horizontal, 24)

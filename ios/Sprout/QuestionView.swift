@@ -10,28 +10,32 @@ struct QuestionView: View {
     var story: StoryView?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                Label(question.topic.capitalized, systemImage: "leaf.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Mode.dailyColor)
-                Text(question.prompt)
-                    .font(.title.bold())
-                    .accessibilityAddTraits(.isHeader)
-                switch question.kind {
-                case .multipleChoice(let content):
-                    MultipleChoiceView(content, onAnswer: onAnswer)
-                case .mapTap(let content):
-                    MapTapView(content, onAnswer: onAnswer)
-                case .putInOrder(let content):
-                    PutInOrderView(content, onAnswer: onAnswer)
-                case .numberGuess(let content):
-                    NumberGuessView(content, onAnswer: onAnswer)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    Label(question.topic.capitalized, systemImage: "leaf.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Mode.dailyColor)
+                    Text(question.prompt)
+                        .font(.title.bold())
+                        .accessibilityAddTraits(.isHeader)
+                    switch question.kind {
+                    case .multipleChoice(let content):
+                        MultipleChoiceView(content, onAnswer: onAnswer) { row in
+                            withAnimation { proxy.scrollTo(row) }
+                        }
+                    case .mapTap(let content):
+                        MapTapView(content, onAnswer: onAnswer)
+                    case .putInOrder(let content):
+                        PutInOrderView(content, onAnswer: onAnswer)
+                    case .numberGuess(let content):
+                        NumberGuessView(content, onAnswer: onAnswer)
+                    }
+                    story
                 }
-                story
+                .padding(24)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(24)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         // Text that scrolls up fades out instead of being sliced under the bar above.
         .mask {
@@ -40,6 +44,8 @@ struct QuestionView: View {
                     .frame(height: 12)
                 Rectangle()
             }
+            // Only fades the top: the page goes on below, to the edge of the screen.
+            .ignoresSafeArea(edges: .bottom)
         }
     }
 }

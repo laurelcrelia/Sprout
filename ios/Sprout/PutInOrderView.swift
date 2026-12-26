@@ -15,7 +15,7 @@ struct PutInOrderView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(attempt.isChecked ? "Your order:" : "Use the arrows. First or earliest at the top.")
+            Text(attempt.isChecked ? "Your order:" : "Use the arrows to move them.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 

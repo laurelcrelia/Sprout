@@ -21,8 +21,8 @@ struct QuestionPage: View {
     }
 
     var body: some View {
-        // The page stays where it is after an answer: the story starts below the answers
-        // and the player scrolls to read it.
+        // After an answer, the page only moves if the bar would cover the marked answers.
+        // The story starts below them and the player scrolls to read it.
         QuestionView(question: question, onAnswer: onAnswer, story: story)
             .id(question.id)
             // Below the question instead of in it, so it is always in view, even on a small iPhone.
