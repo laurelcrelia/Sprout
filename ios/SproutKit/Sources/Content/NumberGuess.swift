@@ -17,17 +17,22 @@ public struct NumberGuess: Equatable, Sendable {
 
     /// A distance between two numbers, such as "50 years" or "120 metres".
     public func formatGap(_ gap: Int) -> String {
-        guard unit == "year" else { return format(gap) }
-        return gap == 1 ? "1 year" : "\(gap) years"
+        // The unit is a plural, so "1 metres" would be wrong.
+        if unit == "year" { return gap == 1 ? "1 year" : "\(gap) years" }
+        return gap == 1 ? "1" : format(gap)
     }
 
     /// The number as the player reads it, such as "8,849 metres" or "44 BC".
     public func format(_ number: Int) -> String {
-        if unit == "year" {
-            return number < 0 ? "\(-number) BC" : "\(number)"
-        }
-        let text = number.formatted(.number.locale(Locale(identifier: "en_US")))
-        return unit.map { "\(text) \($0)" } ?? text
+        let text = formatWithoutUnit(number)
+        guard let unit, unit != "year" else { return text }
+        return "\(text) \(unit)"
+    }
+
+    /// Such as "8,849" or "44 BC", for where there is little room.
+    public func formatWithoutUnit(_ number: Int) -> String {
+        if unit == "year" { return number < 0 ? "\(-number) BC" : "\(number)" }
+        return number.formatted(.number.locale(Locale(identifier: "en_US")))
     }
 }
 

@@ -8,7 +8,7 @@ export interface Candidate {
   explanation: string;
   /** The words in the article that prove the answer. */
   quote: string;
-  /** Set for a guess-the-number question. Then `answer` is the number and there are no wrong answers. */
+  /** Set for a guess-the-number question. Then `answer` is the number in words and there are no wrong answers. */
   number?: NumberAnswer;
 }
 
@@ -21,6 +21,12 @@ export interface NumberAnswer {
   tolerance: number;
   /** What it counts, such as "metres", or "year" for years. Empty if it counts nothing. */
   unit: string;
+}
+
+/** The number as the checker reads it, such as "8849 metres" or "44 BC". */
+export function numberInWords(value: number, unit: string): string {
+  if (unit === "year") return value < 0 ? `${-value} BC` : String(value);
+  return unit ? `${value} ${unit}` : String(value);
 }
 
 /** What the app is sent for a guess-the-number question. */
@@ -46,7 +52,8 @@ export function findProblem(candidate: Candidate, article: Article): string | nu
   }
   if (candidate.number) {
     const digits = String(Math.abs(candidate.number.value));
-    if (!candidate.quote.replace(/(\d),(?=\d{3})/g, "$1").includes(digits)) {
+    const numbers: string[] = candidate.quote.replace(/(\d),(?=\d{3})/g, "$1").match(/\d+/g) ?? [];
+    if (!numbers.includes(digits)) {
       return "quotes words without the number";
     }
   }
@@ -55,12 +62,15 @@ export function findProblem(candidate: Candidate, article: Article): string | nu
 
 function numberProblem(
   candidate: Candidate,
-  { value, min, max, tolerance }: NumberAnswer,
+  { value, min, max, tolerance, unit }: NumberAnswer,
 ): string | null {
   if (![value, min, max, tolerance].every(Number.isSafeInteger)) return "needs whole numbers";
   if (min > value || value > max) return "has an answer off the slider";
+  if (unit === "year" && value === 0) return "has a year that never was";
   if (tolerance < 1 || tolerance * 10 > max - min) return "has a bad tolerance";
   if (tolerance < sliderStep(min, max)) return "has a tolerance smaller than a notch of the slider";
+  // The slider starts in the middle, which must not be a right answer.
+  if (Math.abs(value - (min + max) / 2) <= tolerance) return "has an answer where the slider starts";
   if (candidate.prompt.trim() === "" || candidate.prompt.length > 200) return "has a bad length";
   if (candidate.explanation.length < 40 || candidate.explanation.length > 600) {
     return "has an explanation of a bad length";

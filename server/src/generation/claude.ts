@@ -1,6 +1,6 @@
 import Anthropic, { type AutoParseableOutputFormat } from "@anthropic-ai/sdk";
 import { jsonSchemaOutputFormat } from "@anthropic-ai/sdk/helpers/json-schema";
-import type { Candidate } from "./candidate.ts";
+import { type Candidate, numberInWords } from "./candidate.ts";
 import type { Article } from "./wikipedia.ts";
 
 /** A candidate as a player would see it. */
@@ -57,7 +57,7 @@ You may also write at most one guess-the-number question, in "number_questions",
 - the answer is a whole number the article states, and the quote contains it
 - the prompt asks for it without saying it, such as "In what year ...?" or "How tall is ...?"
 - unit is "year" for years (use negative numbers for BC), otherwise the plural unit such as "metres", or an empty string if it counts nothing
-- min and max are the ends of the slider: a range that makes sense for the question without hinting at the answer, with the answer well inside it
+- min and max are the ends of the slider: a range that makes sense for the question without hinting at the answer, with the answer well inside it but not near the middle, where the slider starts
 - tolerance is how far off a guess may be and still be right: about a twentieth of the range, so that careful guessing is rewarded and one lucky slide is not
 Number questions count towards the number of questions asked for.
 
@@ -66,7 +66,7 @@ If the article can't support the number of questions asked for, write fewer.`;
 const CHECKER = `You check quiz questions before they are published. You are given a Wikipedia article, the questions, and questions that were published earlier. For each question:
 
 - picked_index: for a multiple-choice question, the choice the article shows to be right, counting from 0. Use null if no choice or more than one choice could be right, or if the article doesn't settle it. Always null for a guess-the-number question.
-- picked_number: for a guess-the-number question (it has a "slider"), the whole number the article gives as the answer, or null if the article doesn't settle it. Always null for a multiple-choice question.
+- picked_number: for a guess-the-number question (it has a "slider"), the whole number the article gives as the answer, or null if the article doesn't settle it. Give the exact number, and a negative one for a year BC. Always null for a multiple-choice question.
 - clear: false if the wording is ambiguous, relies on having seen the article, or gives the answer away, for example when the right choice looks like a word in the question.
 - interest: how much a curious adult with no background in the subject would enjoy learning the answer. Most questions deserve 2 or 3.
   5: they would tell a friend tonight. Example: which food can keep for thousands of years?
@@ -200,7 +200,7 @@ export class Claude implements QuestionAI {
     );
     const numbers = number_questions.slice(0, 1).map((question) => ({
       prompt: question.prompt,
-      answer: String(question.answer),
+      answer: numberInWords(question.answer, question.unit.trim()),
       wrongAnswers: [],
       explanation: question.explanation,
       quote: question.quote,

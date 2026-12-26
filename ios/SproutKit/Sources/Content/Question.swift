@@ -26,6 +26,11 @@ public struct Question: Identifiable, Equatable, Sendable {
         }
     }
 
+    /// Whether an answer can be right without being exact, so the player still needs to see the exact one.
+    public var isRightWhenClose: Bool {
+        if case .numberGuess = kind { true } else { false }
+    }
+
     public struct Source: Decodable, Equatable, Sendable {
         public let title: String
         public let url: URL

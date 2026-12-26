@@ -127,8 +127,8 @@ function rejectionReason(
   minInterest: number,
 ): string | null {
   if (candidate.number) {
-    const { value, tolerance } = candidate.number;
-    if (verdict.pickedNumber === null || Math.abs(verdict.pickedNumber - value) > tolerance) {
+    // Players may be a little off, but the checker has the article and must find the same number.
+    if (verdict.pickedNumber !== candidate.number.value) {
       return "the checker didn't reach the same answer";
     }
   } else if (

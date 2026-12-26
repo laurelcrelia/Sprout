@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, beforeEach, test } from "node:test";
-import { type Candidate, findProblem } from "../src/generation/candidate.ts";
+import { type Candidate, findProblem, numberInWords } from "../src/generation/candidate.ts";
 import type { QuestionAI, Quiz, Verdict } from "../src/generation/claude.ts";
 import { writeQuestions } from "../src/generation/run.ts";
 import { MAX_RUN_COST_USD, settings, topics } from "../src/generation/settings.ts";
@@ -33,11 +33,11 @@ const numberArticle: Article = {
 
 const counted: Candidate = {
   prompt: "About how many bees can live in one hive in summer?",
-  answer: "50000",
+  answer: "50000 bees",
   wrongAnswers: [],
   explanation: "A busy summer hive can hold around 50,000 bees, nearly all of them workers.",
   quote: "A hive can hold 50,000 bees in the summer",
-  number: { value: 50000, min: 0, max: 100000, tolerance: 10000, unit: "bees" },
+  number: { value: 50000, min: 0, max: 200000, tolerance: 10000, unit: "bees" },
 };
 
 const approve: Verdict = {
@@ -123,17 +123,17 @@ test("saves a guess-the-number question with its slider and tolerance", async ()
     unit: "bees",
     answer: 50000,
     min: 0,
-    max: 100000,
+    max: 200000,
     tolerance: 10000,
-    step: 100,
+    step: 200,
   });
   assert.equal(saved.source_url, article.url);
 });
 
-test("rejects a number question when the checker's number is too far off", async () => {
+test("rejects a number question when the checker finds another number, even a close one", async () => {
   assert.equal((await numberRun({ pickedNumber: 20000 })).length, 0);
   assert.equal((await numberRun({ pickedNumber: null })).length, 0);
-  assert.equal((await numberRun({ pickedNumber: 55000 })).length, 1);
+  assert.equal((await numberRun({ pickedNumber: 50001 })).length, 0);
 });
 
 test("rejects a number question that fails the other checks", async () => {
@@ -268,15 +268,25 @@ for (const [problem, change] of problems) {
 }
 
 const numberProblems: [string, Partial<Candidate["number"] & object>, Partial<Candidate>][] = [
-  ["has an answer off the slider", { value: 150000 }, {}],
+  ["has an answer off the slider", { value: 250000 }, {}],
   ["needs whole numbers", { value: 50000.5 }, {}],
   ["has a bad tolerance", { tolerance: 60000 }, {}],
   ["has a bad tolerance", { tolerance: 0 }, {}],
   ["has a tolerance smaller than a notch of the slider", { min: 0, max: 1_000_000, tolerance: 5 }, {}],
+  ["has an answer where the slider starts", { max: 100000 }, {}],
+  ["has an answer where the slider starts", { max: 118000 }, {}],
+  ["has a year that never was", { value: 0, min: -500, max: 700, tolerance: 50, unit: "year" }, {}],
+  ["quotes words without the number", { value: 5000, max: 100000, tolerance: 1000 }, {}],
   ["gives away the answer", {}, { prompt: "Can a hive hold 50000 bees in summer?" }],
   ["quotes words without the number", {}, { quote: "Honey is made by bees. A hive can" }],
   ["has an explanation of a bad length", {}, { explanation: "Lots." }],
 ];
+test("tells the checker a number with its unit, and years as BC", () => {
+  assert.equal(numberInWords(8849, "metres"), "8849 metres");
+  assert.equal(numberInWords(-44, "year"), "44 BC");
+  assert.equal(numberInWords(1066, "year"), "1066");
+  assert.equal(numberInWords(7, ""), "7");
+});
 test("accepts a sound number question", () => {
   assert.equal(findProblem(counted, numberArticle), null);
 });

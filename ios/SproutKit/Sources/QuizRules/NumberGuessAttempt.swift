@@ -4,6 +4,8 @@ import Content
 public struct NumberGuessAttempt: Equatable, Sendable {
     public let question: NumberGuess
     public private(set) var guess: Int
+    /// Confirming is only possible once the player has made a guess.
+    public private(set) var hasMoved = false
     public private(set) var isConfirmed = false
 
     /// Starts in the middle of the slider.
@@ -23,16 +25,30 @@ public struct NumberGuessAttempt: Equatable, Sendable {
     /// Moves to the nearest notch of the slider. Does nothing once confirmed.
     public mutating func setGuess(_ number: Int) {
         guard !isConfirmed else { return }
-        guess = Self.snapped(number, to: question)
+        let snapped = Self.snapped(number, to: question)
+        if snapped != guess { hasMoved = true }
+        guess = snapped
+    }
+
+    /// Moves one big step, for players who can't drag. No step is bigger than the tolerance, so
+    /// every right answer can be reached.
+    public mutating func move(up: Bool) {
+        let bigStep = Swift.max(question.tolerance / question.step, 1) * question.step
+        setGuess(up ? guess + bigStep : guess - bigStep)
     }
 
     public mutating func confirm() {
+        guard hasMoved else { return }
         isConfirmed = true
     }
 
     private static func snapped(_ number: Int, to question: NumberGuess) -> Int {
-        let clamped = Swift.min(Swift.max(number, question.min), question.max)
-        let notches = Double(clamped - question.min) / Double(question.step)
-        return question.min + Int(notches.rounded()) * question.step
+        // The ends count too, even when the last notch falls short of or past them.
+        guard number > question.min else { return question.min }
+        guard number < question.max else { return question.max }
+        let notches = Double(number - question.min) / Double(question.step)
+        let notch = Swift.min(question.min + Int(notches.rounded()) * question.step, question.max)
+        // There was no year 0.
+        return question.unit == "year" && notch == 0 ? 1 : notch
     }
 }

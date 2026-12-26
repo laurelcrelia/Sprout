@@ -63,6 +63,10 @@ private func decode(_ file: String) throws -> Question {
     }
     #expect(content.tolerance == 500)
     #expect(question.answer == "8,849 metres")
+    #expect(question.isRightWhenClose)
+    #expect(content.formatWithoutUnit(10000) == "10,000")
+    #expect(content.formatGap(1) == "1")
+    #expect(content.formatGap(349) == "349 metres")
 }
 
 @Test func showsYearsAndGaps() throws {

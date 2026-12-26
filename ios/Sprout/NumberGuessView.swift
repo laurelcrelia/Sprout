@@ -25,24 +25,34 @@ struct NumberGuessView: View {
                 value: Binding(
                     get: { Double(attempt.guess) },
                     set: { attempt.setGuess(Int($0.rounded())) }),
-                in: Double(question.min)...Double(question.max),
-                step: Double(question.step)
+                in: Double(question.min)...Double(question.max)
             ) {
                 Text("Your guess")
             } minimumValueLabel: {
-                Text(question.format(question.min)).font(.caption)
+                Text(question.formatWithoutUnit(question.min)).font(.caption)
             } maximumValueLabel: {
-                Text(question.format(question.max)).font(.caption)
+                Text(question.formatWithoutUnit(question.max)).font(.caption)
             }
             .disabled(attempt.isConfirmed)
+            // Replaces the slider's own steps, which are too small for VoiceOver.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Your guess")
             .accessibilityValue(question.format(attempt.guess))
             .accessibilityHint("Swipe up or down to change your guess")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: attempt.move(up: true)
+                case .decrement: attempt.move(up: false)
+                @unknown default: break
+                }
+            }
 
-            if let isCorrect = attempt.isCorrect {
+            if attempt.isConfirmed {
+                // The bar below shows the answer.
                 Text(
-                    isCorrect
-                        ? "Right! You were \(question.formatGap(attempt.difference)) off."
-                        : "\(question.formatGap(attempt.difference)) off. The answer is \(question.answer)."
+                    attempt.difference == 0
+                        ? "Exactly right!"
+                        : "You were \(question.formatGap(attempt.difference)) off."
                 )
                 .font(.headline)
             } else {
@@ -54,6 +64,7 @@ struct NumberGuessView: View {
                     if let isCorrect = attempt.isCorrect { onAnswer(isCorrect) }
                 }
                 .buttonStyle(.borderedProminent)
+                .disabled(!attempt.hasMoved)
             }
         }
         .sensoryFeedback(trigger: attempt.isCorrect) { _, isCorrect in

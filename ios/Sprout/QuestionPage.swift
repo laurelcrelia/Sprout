@@ -38,6 +38,9 @@ struct QuestionPage: View {
                         if !result {
                             Text("The answer: \(question.answer)")
                         }
+                        if result, question.isRightWhenClose {
+                            Text("The answer: \(question.answer)")
+                        }
                     }
                     .accessibilityElement(children: .combine)
                     Button(action: onNext) {
