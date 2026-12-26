@@ -54,9 +54,9 @@ struct HomeScreen: View {
                     .accessibilityLabel("Practise")
                     .accessibilityHint(Mode.practiceNote)
                     NavigationLink {
-                        TopicsScreen(summary: model.topics)
+                        ProfileScreen(profile: model.profile, topics: model.topics)
                     } label: {
-                        Label("Your topics", systemImage: "chart.bar")
+                        Label("Your profile", systemImage: "person.crop.circle")
                     }
                 }
                 if !model.overview.earlier.isEmpty || model.overview.today != nil {
