@@ -31,7 +31,13 @@ export function numberInWords(value: number, unit: string): string {
 
 /** What the app is sent for a guess-the-number question. */
 export function numberContent({ value, min, max, tolerance, unit }: NumberAnswer) {
-  return { ...(unit ? { unit } : {}), answer: value, min, max, tolerance, step: sliderStep(min, max) };
+  const step = sliderStep(min, max);
+  // There was no year 0, so a slider can't start or end there.
+  if (unit === "year") {
+    min ||= 1;
+    max ||= -1;
+  }
+  return { ...(unit ? { unit } : {}), answer: value, min, max, tolerance, step };
 }
 
 /** The biggest of 1, 2, 5, 10, 20, 50... that gives the slider at least 1,000 notches. */

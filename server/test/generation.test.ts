@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, beforeEach, test } from "node:test";
-import { type Candidate, findProblem, numberInWords } from "../src/generation/candidate.ts";
+import { type Candidate, findProblem, numberContent, numberInWords } from "../src/generation/candidate.ts";
 import type { QuestionAI, Quiz, Verdict } from "../src/generation/claude.ts";
 import { writeQuestions } from "../src/generation/run.ts";
 import { MAX_RUN_COST_USD, settings, topics } from "../src/generation/settings.ts";
@@ -281,6 +281,12 @@ const numberProblems: [string, Partial<Candidate["number"] & object>, Partial<Ca
   ["quotes words without the number", {}, { quote: "Honey is made by bees. A hive can" }],
   ["has an explanation of a bad length", {}, { explanation: "Lots." }],
 ];
+test("never sends a slider that starts or ends at year 0", () => {
+  const years = { value: 1066, min: 0, max: 2000, tolerance: 50, unit: "year" };
+  assert.equal(numberContent(years).min, 1);
+  assert.equal(numberContent({ ...years, value: -44, min: -500, max: 0 }).max, -1);
+  assert.equal(numberContent({ ...years, unit: "bees" }).min, 0);
+});
 test("tells the checker a number with its unit, and years as BC", () => {
   assert.equal(numberInWords(8849, "metres"), "8849 metres");
   assert.equal(numberInWords(-44, "year"), "44 BC");
