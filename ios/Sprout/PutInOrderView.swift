@@ -26,7 +26,7 @@ struct PutInOrderView: View {
                     Spacer()
                     if attempt.isChecked {
                         if item == attempt.question.items[index] {
-                            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(Mode.dailyColor)
                                 .accessibilityLabel("In the right place")
                         } else {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.red)

@@ -70,7 +70,7 @@ struct PracticeScreen: View {
                 }
             }
         }
-        .tint(.green)
+        .tint(Mode.dailyColor)
         .task { await model.start() }
     }
 
@@ -139,7 +139,7 @@ private struct PracticeChoiceList: View {
             Text(name).foregroundStyle(Color.primary)
             Spacer()
             if isChosen {
-                Image(systemName: "checkmark").foregroundStyle(.green)
+                Image(systemName: "checkmark").foregroundStyle(Mode.dailyColor)
             }
         }
         .accessibilityElement(children: .combine)

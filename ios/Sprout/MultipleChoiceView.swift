@@ -49,7 +49,7 @@ struct MultipleChoiceView: View {
     /// Green for the right answer, red for the player's wrong one, once answered.
     private func highlight(for index: Int) -> Color? {
         guard let chosen = attempt.chosenIndex else { return nil }
-        if index == attempt.question.answerIndex { return .green }
+        if index == attempt.question.answerIndex { return Mode.dailyColor }
         return index == chosen ? .red : nil
     }
 
@@ -62,7 +62,7 @@ struct MultipleChoiceView: View {
         if attempt.chosenIndex != nil {
             if index == attempt.question.answerIndex {
                 Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Mode.dailyColor)
                     .accessibilityLabel("Right answer")
             } else if index == attempt.chosenIndex {
                 Image(systemName: "xmark.circle.fill")

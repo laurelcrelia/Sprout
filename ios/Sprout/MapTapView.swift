@@ -30,7 +30,7 @@ struct MapTapView: View {
                         Marker("Your answer", coordinate: tapped).tint(.red)
                     }
                     if attempt.isCorrect != nil {
-                        Marker(attempt.question.placeName, coordinate: place).tint(.green)
+                        Marker(attempt.question.placeName, coordinate: place).tint(Mode.dailyColor)
                     }
                 }
                 // Satellite pictures, because every other style has the names of places on it.
