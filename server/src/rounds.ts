@@ -46,6 +46,35 @@ async function planRound(db: D1Database, day: string): Promise<void> {
     )
     .bind(day, MAX_PER_TOPIC, QUESTIONS_PER_ROUND)
     .run();
+  await addStandIns(db, day);
+}
+
+/**
+ * Gives each question that older versions of the app may not be able to show a multiple-choice stand-in,
+ * so that those versions still get five questions. Takes what there is: any question left without one
+ * is given one the next time the job runs.
+ */
+async function addStandIns(db: D1Database, day: string): Promise<void> {
+  await db
+    .prepare(
+      `WITH needing AS (
+         SELECT r.position, row_number() OVER (ORDER BY r.position) AS n
+         FROM round_questions r JOIN questions q ON q.id = r.question_id
+         WHERE r.day = ?1 AND r.stand_in_for IS NULL AND q.type <> 'multiple_choice'
+           AND r.position NOT IN (SELECT stand_in_for FROM round_questions WHERE day = ?1 AND stand_in_for IS NOT NULL)
+       ),
+       spare AS (
+         SELECT id, row_number() OVER (ORDER BY created_at, id) AS n
+         FROM questions
+         WHERE type = 'multiple_choice' AND run_id IS NOT NULL
+           AND id NOT IN (SELECT question_id FROM round_questions)
+       )
+       INSERT INTO round_questions (day, position, question_id, stand_in_for)
+       SELECT ?1, 100 + needing.position, spare.id, needing.position
+       FROM needing JOIN spare ON spare.n = needing.n`,
+    )
+    .bind(day)
+    .run();
 }
 
 /** The days that have a round, newest first, up to and including the given day. */
@@ -57,16 +86,32 @@ export async function roundDays(db: D1Database, through: string): Promise<string
   return results.map((row) => row.day);
 }
 
-/** The round for a day or, if that one isn't ready, the newest one before it. */
-export async function roundFor(db: D1Database, day: string): Promise<Round | null> {
+/** What versions of the app that don't say which types they can show are given. */
+export const BASIC_TYPES = ["multiple_choice"];
+
+/**
+ * The round for a day or, if that one isn't ready, the newest one before it.
+ * `types` are the question types the app can show. A question of another type is replaced by its stand-in.
+ */
+export async function roundFor(
+  db: D1Database,
+  day: string,
+  types: string[] = BASIC_TYPES,
+): Promise<Round | null> {
   const { results } = await db
     .prepare(
-      `SELECT r.day, q.id, q.type, q.topic, q.prompt, q.content, q.explanation, q.source_title, q.source_url
+      `SELECT r.day, r.position, r.stand_in_for, q.id, q.type, q.topic, q.prompt, q.content, q.explanation,
+              q.source_title, q.source_url
        FROM round_questions r JOIN questions q ON q.id = r.question_id
        WHERE r.day = (SELECT max(day) FROM round_questions WHERE day <= ?)
        ORDER BY r.position`,
     )
     .bind(day)
-    .all<QuestionRow & { day: string }>();
-  return results[0] ? { day: results[0].day, questions: results.map(toQuestion) } : null;
+    .all<QuestionRow & { day: string; position: number; stand_in_for: number | null }>();
+  if (!results[0]) return null;
+  const standIns = new Map(results.flatMap((row) => (row.stand_in_for === null ? [] : [[row.stand_in_for, row]])));
+  const questions = results
+    .filter((row) => row.stand_in_for === null)
+    .flatMap((row) => (types.includes(row.type) ? [row] : standIns.has(row.position) ? [standIns.get(row.position)!] : []));
+  return { day: results[0].day, questions: questions.map(toQuestion) };
 }

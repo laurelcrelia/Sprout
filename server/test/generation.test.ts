@@ -40,9 +40,47 @@ const counted: Candidate = {
   number: { value: 50000, min: 0, max: 200000, tolerance: 10000, unit: "bees" },
 };
 
+const placeArticle: Article = {
+  ...article,
+  text: "Cairo is the capital of Egypt. The city sits on the River Nile, close to where the delta begins.",
+};
+
+const placed: Candidate = {
+  prompt: "Tap Cairo.",
+  answer: "Cairo",
+  wrongAnswers: [],
+  explanation: "Cairo sits on the River Nile, just south of where the river fans out into its delta.",
+  quote: "Cairo is the capital of Egypt",
+  place: { name: "Cairo", latitude: 30.0444, longitude: 31.2357, toleranceKm: 300 },
+};
+
+const orderArticle: Article = {
+  ...article,
+  text: "The Great Pyramid was finished around 2560 BC. Rome's western empire ended in 476. The printing press reached Europe about 1450. Apollo 11 landed on the Moon in 1969.",
+};
+
+const ordered: Candidate = {
+  prompt: "Put these in order, earliest first.",
+  answer: "Pyramid → Rome → Press → Moon",
+  wrongAnswers: [],
+  explanation: "The pyramid came first, then Rome's fall, the printing press and finally the Moon landing.",
+  quote: "The Great Pyramid was finished around 2560 BC",
+  order: {
+    items: ["Great Pyramid built", "Fall of Rome in the West", "Printing press in Europe", "First Moon landing"],
+    quotes: [
+      "The Great Pyramid was finished around 2560 BC",
+      "Rome's western empire ended in 476",
+      "The printing press reached Europe about 1450",
+      "Apollo 11 landed on the Moon in 1969",
+    ],
+  },
+};
+
 const approve: Verdict = {
   pickedIndex: 0,
   pickedNumber: null,
+  pickedPlace: null,
+  pickedOrder: null,
   clear: true,
   interest: 5,
   inGoodTaste: true,
@@ -77,11 +115,13 @@ class FakeAI implements QuestionAI {
   async answerBlind(_: Article, quizzes: Quiz[], earlierPrompts: string[]) {
     this.costUsd += 0.001;
     this.earlierPrompts = earlierPrompts;
-    return quizzes.map(({ choices }) => ({
+    return quizzes.map(({ choices, place, items }) => ({
       ...approve,
-      // A number question has no choices. Its answer is the right one unless told otherwise.
+      // Any other question has no choices. Its answer is the right one unless told otherwise.
       pickedIndex: choices ? choices.indexOf(good.answer) : null,
-      pickedNumber: choices ? null : counted.number!.value,
+      pickedNumber: choices || place || items ? null : counted.number!.value,
+      pickedPlace: place ? { latitude: 30.05, longitude: 31.25 } : null,
+      pickedOrder: items ? ordered.order!.items.map((item) => items.indexOf(item)) : null,
       ...this.verdict,
     }));
   }
@@ -140,6 +180,101 @@ test("rejects a number question that fails the other checks", async () => {
   assert.equal((await numberRun({ clear: false })).length, 0);
   assert.equal((await numberRun({ interest: 1 })).length, 0);
 });
+
+const otherRun = async (candidate: Candidate, found: Article, change: Partial<Verdict> = {}) => {
+  const ai = new FakeAI();
+  ai.candidates = [candidate];
+  ai.verdict = change;
+  const articles = new FakeArticles();
+  articles.found = found;
+  await run(ai, articles);
+  return rows("SELECT * FROM questions WHERE run_id IS NOT NULL");
+};
+
+test("saves a map question with its place and tolerance", async () => {
+  const [saved] = await otherRun(placed, placeArticle);
+  assert.equal(saved.type, "map_tap");
+  assert.deepEqual(JSON.parse(saved.content), {
+    placeName: "Cairo",
+    latitude: 30.0444,
+    longitude: 31.2357,
+    toleranceKm: 300,
+  });
+  assert.equal(saved.source_url, article.url);
+});
+
+test("rejects a map question when the checker puts the place somewhere else or finds none", async () => {
+  assert.equal((await otherRun(placed, placeArticle, { pickedPlace: { latitude: 31.2, longitude: 29.9 } })).length, 0);
+  assert.equal((await otherRun(placed, placeArticle, { pickedPlace: null })).length, 0);
+});
+
+test("saves a put-in-order question with the items in the right order", async () => {
+  const [saved] = await otherRun(ordered, orderArticle);
+  assert.equal(saved.type, "put_in_order");
+  assert.deepEqual(JSON.parse(saved.content), { items: ordered.order!.items });
+  assert.equal(saved.source_url, article.url);
+});
+
+test("rejects a put-in-order question unless the checker finds exactly the same order", async () => {
+  assert.equal((await otherRun(ordered, orderArticle, { pickedOrder: [1, 0, 2, 3] })).length, 0);
+  assert.equal((await otherRun(ordered, orderArticle, { pickedOrder: [0, 1, 2] })).length, 0);
+  assert.equal((await otherRun(ordered, orderArticle, { pickedOrder: [0, 1, 2, 9] })).length, 0);
+  assert.equal((await otherRun(ordered, orderArticle, { pickedOrder: null })).length, 0);
+});
+
+test("shows the checker the items in another order than the right one", async () => {
+  const seen: string[][] = [];
+  class Spy extends FakeAI {
+    override async answerBlind(a: Article, quizzes: Quiz[], earlier: string[]) {
+      seen.push(...quizzes.map((quiz) => quiz.items!));
+      return super.answerBlind(a, quizzes, earlier);
+    }
+  }
+  for (let i = 0; i < 20; i++) {
+    const ai = new Spy();
+    ai.candidates = [ordered];
+    const articles = new FakeArticles();
+    articles.found = orderArticle;
+    await run(ai, articles);
+    await platform.reset();
+  }
+  assert.equal(seen.length, 20);
+  assert.ok(seen.every((items) => items.join() !== ordered.order!.items.join()));
+});
+
+const placeProblems: [string, Partial<Candidate["place"] & object>, Partial<Candidate>][] = [
+  ["has a place that is not on Earth", { latitude: 95 }, {}],
+  ["has a bad tolerance", { toleranceKm: 5 }, {}],
+  ["has a bad tolerance", { toleranceKm: 5000 }, {}],
+  ["doesn't name the place", {}, { prompt: "Tap the capital of Egypt." }],
+  ["quotes words without the place", {}, { quote: "The city sits on the River Nile" }],
+  ["quotes words that are not in the article", {}, { quote: "Cairo is the biggest city in Africa by far" }],
+  ["has an explanation of a bad length", {}, { explanation: "Big." }],
+];
+test("accepts a sound map question", () => {
+  assert.equal(findProblem(placed, placeArticle), null);
+});
+for (const [problem, place, change] of placeProblems) {
+  test(`finds a map question that ${problem}`, () => {
+    assert.equal(findProblem({ ...placed, ...change, place: { ...placed.place!, ...place } }, placeArticle), problem);
+  });
+}
+
+const orderProblems: [string, Partial<Candidate["order"] & object>, Partial<Candidate>][] = [
+  ["needs three to five items", { items: ["A", "B"], quotes: ["x", "y"] }, {}],
+  ["repeats an item", { items: ["Same", "same", "Other"] }, {}],
+  ["needs a quote for each item", { quotes: ["Rome's western empire ended in 476"] }, {}],
+  ["quotes words that are not in the article", { quotes: ["a", "b", "c", "d"].map((x) => `${x} was made up long ago`) }, {}],
+  ["doesn't say how to order", {}, { prompt: "Put these in order." }],
+];
+test("accepts a sound put-in-order question", () => {
+  assert.equal(findProblem(ordered, orderArticle), null);
+});
+for (const [problem, order, change] of orderProblems) {
+  test(`finds a put-in-order question that ${problem}`, () => {
+    assert.equal(findProblem({ ...ordered, ...change, order: { ...ordered.order!, ...order } }, orderArticle), problem);
+  });
+}
 
 test("records what a run kept and cost, and uses the article up", async () => {
   await run(new FakeAI());
@@ -266,7 +401,6 @@ const problems: [string, Partial<Candidate>][] = [
     "points to something it doesn't name",
     { prompt: "In which German city is the famous Shrine of the Three Kings, a reliquary from this period, kept?" },
   ],
-  ["points to something it doesn't name", { explanation: "Sealed honey was prized in this era, and bees make it." }],
   ["points to something it doesn't name", { prompt: "Who won the war that ended in a truce?" }],
   ["has an explanation of a bad length", { explanation: "Because." }],
 ];
@@ -275,9 +409,15 @@ test("accepts questions that name their period or place", () => {
     "What material is the Cloisters Cross, a Romanesque crucifix, carved from?",
     "Which food kept in the 1800s can still last thousands of years if it stays sealed?",
     "Which food survived the Roman Empire and can keep for thousands of years?",
+    "Which food was once used to tell the time of year?",
+    "Which food was once called the king of sweets?",
   ]) {
     assert.equal(findProblem({ ...good, prompt }, article), null, prompt);
   }
+});
+test("accepts an explanation that points back to what the question named", () => {
+  const explanation = "Honey was a food and a medicine at the same time, and this city grew rich on it.";
+  assert.equal(findProblem({ ...good, explanation }, article), null);
 });
 test("accepts a sound candidate", () => assert.equal(findProblem(good, article), null));
 for (const [problem, change] of problems) {

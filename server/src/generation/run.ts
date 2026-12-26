@@ -1,4 +1,4 @@
-import { type Candidate, findProblem } from "./candidate.ts";
+import { type Candidate, SAME_PLACE_KM, distanceKm, findProblem } from "./candidate.ts";
 import type { QuestionAI, Quiz, Verdict } from "./claude.ts";
 import { MAX_RUN_COST_USD, type Settings, topics } from "./settings.ts";
 import type { Rejection, Store } from "./store.ts";
@@ -131,6 +131,25 @@ function rejectionReason(
     if (verdict.pickedNumber !== candidate.number.value) {
       return "the checker didn't reach the same answer";
     }
+  } else if (candidate.place) {
+    // The checker must put the place where the writer did, not just somewhere within a tap's tolerance.
+    const { pickedPlace } = verdict;
+    if (!pickedPlace || !Number.isFinite(pickedPlace.latitude) || !Number.isFinite(pickedPlace.longitude)) {
+      return "the checker didn't reach the same answer";
+    }
+    if (distanceKm(pickedPlace, candidate.place) > SAME_PLACE_KM) {
+      return "the checker put the place somewhere else";
+    }
+  } else if (candidate.order) {
+    // Every item must be in exactly the same place.
+    const picked = verdict.pickedOrder?.map((index) => quiz.items?.[index]);
+    if (
+      !picked ||
+      picked.length !== candidate.order.items.length ||
+      picked.some((item, index) => item !== candidate.order!.items[index])
+    ) {
+      return "the checker didn't reach the same order";
+    }
   } else if (
     verdict.pickedIndex === null ||
     quiz.choices?.[verdict.pickedIndex] !== candidate.answer
@@ -149,6 +168,18 @@ function toQuiz(candidate: Candidate): Quiz {
   if (candidate.number) {
     const { min, max, unit } = candidate.number;
     return { prompt: candidate.prompt, slider: { min, max, unit } };
+  }
+  if (candidate.place) return { prompt: candidate.prompt, place: candidate.place.name };
+  if (candidate.order) {
+    // Never shown in the right order, or the checker would only have to read it back.
+    const items = [...candidate.order.items];
+    do {
+      for (let i = items.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [items[i], items[j]] = [items[j]!, items[i]!];
+      }
+    } while (items.every((item, index) => item === candidate.order!.items[index]));
+    return { prompt: candidate.prompt, items };
   }
   const choices = [...candidate.wrongAnswers];
   choices.splice(Math.floor(Math.random() * (choices.length + 1)), 0, candidate.answer);

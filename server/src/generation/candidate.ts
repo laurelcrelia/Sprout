@@ -10,6 +10,50 @@ export interface Candidate {
   quote: string;
   /** Set for a guess-the-number question. Then `answer` is the number in words and there are no wrong answers. */
   number?: NumberAnswer;
+  /** Set for a tap-the-place question. Then `answer` is the place and there are no wrong answers. */
+  place?: PlaceAnswer;
+  /** Set for a put-in-order question. Then `answer` is the items in order and there are no wrong answers. */
+  order?: OrderAnswer;
+}
+
+/** A place on the map and how close a tap may be. */
+export interface PlaceAnswer {
+  name: string;
+  latitude: number;
+  longitude: number;
+  toleranceKm: number;
+}
+
+/** Items in the right order, and the words in the article that settle where each one goes. */
+export interface OrderAnswer {
+  items: string[];
+  quotes: string[];
+}
+
+/** The most the checker's spot may be from the writer's for the two to count as the same place. */
+export const SAME_PLACE_KM = 25;
+
+type Point = { latitude: number; longitude: number };
+
+/** Straight-line distance over the Earth's surface, in kilometres. */
+export function distanceKm(a: Point, b: Point): number {
+  const radians = Math.PI / 180;
+  const dLat = (b.latitude - a.latitude) * radians;
+  const dLon = (b.longitude - a.longitude) * radians;
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(a.latitude * radians) * Math.cos(b.latitude * radians) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** What the app is sent for a tap-the-place question. */
+export function placeContent({ name, latitude, longitude, toleranceKm }: PlaceAnswer) {
+  return { placeName: name, latitude, longitude, toleranceKm };
+}
+
+/** What the app is sent for a put-in-order question: the items in the right order. */
+export function orderContent({ items }: OrderAnswer) {
+  return { items };
 }
 
 /** A whole number the player slides to, and what counts as close enough. */
@@ -50,12 +94,22 @@ function sliderStep(min: number, max: number): number {
 
 /** What is wrong with a candidate that can be found without AI, or `null`. */
 export function findProblem(candidate: Candidate, article: Article): string | null {
-  const problem = candidate.number ? numberProblem(candidate, candidate.number) : choiceProblem(candidate);
+  const problem = candidate.number
+    ? numberProblem(candidate, candidate.number)
+    : candidate.place
+      ? placeProblem(candidate, candidate.place)
+      : candidate.order
+        ? orderProblem(candidate, candidate.order)
+        : choiceProblem(candidate);
   if (problem) return problem;
-  if (pointsAtSomethingUnnamed(candidate)) return "points to something it doesn't name";
-  const quote = normalize(candidate.quote);
-  if (quote.length < 15 || !normalize(article.text).includes(quote)) {
+  if (pointsAtSomethingUnnamed(candidate.prompt)) return "points to something it doesn't name";
+  const text = normalize(article.text);
+  const quotes = candidate.order ? candidate.order.quotes : [candidate.quote];
+  if (quotes.some((words) => normalize(words).length < 15 || !text.includes(normalize(words)))) {
     return "quotes words that are not in the article";
+  }
+  if (candidate.place && !normalize(candidate.quote).includes(normalize(candidate.place.name))) {
+    return "quotes words without the place";
   }
   if (candidate.number) {
     const digits = String(Math.abs(candidate.number.value));
@@ -86,6 +140,39 @@ function numberProblem(
   return null;
 }
 
+function placeProblem(candidate: Candidate, place: PlaceAnswer): string | null {
+  const { name, latitude, longitude, toleranceKm } = place;
+  if (normalize(name) === "" || name.length > 60) return "has a bad place name";
+  if (![latitude, longitude, toleranceKm].every(Number.isFinite)) return "needs numbers for the place";
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return "has a place that is not on Earth";
+  if (toleranceKm < 10 || toleranceKm > 2500) return "has a bad tolerance";
+  if (candidate.prompt.trim() === "" || candidate.prompt.length > 200) return "has a bad length";
+  if (candidate.explanation.length < 40 || candidate.explanation.length > 600) {
+    return "has an explanation of a bad length";
+  }
+  // The player is told which place to tap, so the prompt has to name it.
+  if (!` ${normalize(candidate.prompt)} `.includes(` ${normalize(name)} `)) return "doesn't name the place";
+  return null;
+}
+
+const ORDER_WORDS =
+  /\b(first|last|oldest|newest|earliest|latest|smallest|biggest|largest|shortest|longest|tallest|lowest|highest)\b/i;
+
+function orderProblem(candidate: Candidate, { items, quotes }: OrderAnswer): string | null {
+  const normalized = items.map(normalize);
+  if (items.length < 3 || items.length > 5) return "needs three to five items";
+  if (normalized.some((item) => item === "")) return "has an empty item";
+  if (new Set(normalized).size !== items.length) return "repeats an item";
+  if (items.some((item) => item.length > 60)) return "has an item that is too long";
+  if (quotes.length !== items.length) return "needs a quote for each item";
+  if (candidate.prompt.trim() === "" || candidate.prompt.length > 200) return "has a bad length";
+  if (candidate.explanation.length < 40 || candidate.explanation.length > 600) {
+    return "has an explanation of a bad length";
+  }
+  if (!ORDER_WORDS.test(candidate.prompt)) return "doesn't say how to order";
+  return null;
+}
+
 function choiceProblem(candidate: Candidate): string | null {
   const choices = [candidate.answer, ...candidate.wrongAnswers].map(normalize);
   if (choices.length !== 4) return "needs three wrong answers";
@@ -102,20 +189,19 @@ function choiceProblem(candidate: Candidate): string | null {
   return null;
 }
 
-const THINGS =
-  "period|era|age|epoch|time|century|decade|city|town|country|nation|region|area|place|war|battle|conflict|empire|dynasty|kingdom|movement|style|culture|civilization|man|woman|ruler|king|queen|leader|event";
-const THIS_THING = new RegExp(`\\b(this|these|such a|the same) (${THINGS})s?\\b`, "iu");
-const THE_THING = new RegExp(`\\bthe (${THINGS})s?\\b`, "iu");
+const THIS_THING =
+  /\b(this|these) (period|era|age|epoch|century|decade|city|town|country|region|war|battle|empire|dynasty|kingdom)s?\b/iu;
+const THE_THING = /\bthe (period|era|war|battle|empire|dynasty)\b/iu;
 
 /**
- * Whether the question or its explanation says "this period", "this city" or "the war" without
- * naming it. The AI checker has the article, so it knows what is meant. Players don't.
+ * Whether the question says "this period", "this city" or "the war" without naming it. The AI
+ * checker has the article, so it knows what is meant. Players don't. Only catches the plain cases,
+ * because a good question that is rejected has already been paid for.
  */
-function pointsAtSomethingUnnamed({ prompt, explanation }: Candidate): boolean {
-  if (THIS_THING.test(prompt) || THIS_THING.test(explanation)) return true;
+function pointsAtSomethingUnnamed(prompt: string): boolean {
   // "the war" is fine when the question names something, such as a capitalised word or a year.
   const named = /\p{L}\s+\p{Lu}|\p{N}/u.test(prompt);
-  return !named && THE_THING.test(prompt);
+  return THIS_THING.test(prompt) || (!named && THE_THING.test(prompt));
 }
 
 /** Ignores differences in case, spacing and punctuation. */
