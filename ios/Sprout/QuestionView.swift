@@ -14,7 +14,7 @@ struct QuestionView: View {
             VStack(alignment: .leading, spacing: 24) {
                 Label(question.topic.capitalized, systemImage: "leaf.fill")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Mode.dailyColor)
                 Text(question.prompt)
                     .font(.title.bold())
                     .accessibilityAddTraits(.isHeader)

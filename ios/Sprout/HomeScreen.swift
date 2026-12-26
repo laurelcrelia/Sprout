@@ -74,7 +74,7 @@ struct HomeScreen: View {
             .refreshable { await model.load() }
             .onAppear { model.showProgress() }
         }
-        .tint(.green)
+        .tint(Mode.dailyColor)
         .fullScreenCover(isPresented: $isPractising) {
             PracticeScreen(model: model.practice())
         }
@@ -123,12 +123,12 @@ private struct TodayCard: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.white)
-                .foregroundStyle(.green)
+                .foregroundStyle(Mode.dailyColor)
                 .controlSize(.large)
             }
         }
         .padding(.vertical, 6)
-        .listRowBackground(isFinished ? nil : Color.green)
+        .listRowBackground(isFinished ? nil : Mode.dailyColor)
     }
 
     private var status: String {

@@ -36,7 +36,7 @@ struct QuestionPage: View {
                         Label(result ? "That's right!" : "Not quite",
                               systemImage: result ? "checkmark.circle.fill" : "xmark.circle.fill")
                             .font(.title3.bold())
-                            .foregroundStyle(result ? .green : .red)
+                            .foregroundStyle(result ? Mode.dailyColor : Color.red)
                         if !result {
                             Text("The answer: \(question.answer)")
                         }
@@ -59,10 +59,10 @@ struct QuestionPage: View {
                 .background {
                     ZStack {
                         Rectangle().fill(.bar)
-                        Rectangle().fill((result ? Color.green : Color.red).opacity(0.15))
+                        Rectangle().fill((result ? Mode.dailyColor : Color.red).opacity(0.15))
                     }
                     .overlay(alignment: .top) {
-                        Rectangle().fill(result ? Color.green : Color.red).frame(height: 3)
+                        Rectangle().fill(result ? Mode.dailyColor : Color.red).frame(height: 3)
                     }
                     .ignoresSafeArea()
                 }

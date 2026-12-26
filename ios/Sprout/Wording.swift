@@ -7,7 +7,7 @@ import SwiftUI
 enum Mode {
     static let dailyIcon = "calendar"
     static let practiceIcon = "infinity"
-    static let dailyColor = Color.green
+    static let dailyColor = Color("SproutGreen")
     static let practiceColor = Color.indigo
 
     static let practiceNote = "Practice never ends and doesn't change your daily result."
