@@ -16,15 +16,18 @@ struct TopicsSection: View {
                 .foregroundStyle(.secondary)
             }
             ForEach(summary.topics) { entry in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(entry.topic.capitalized)
-                        .font(.headline)
-                    Text("\(entry.answered) answered, \(entry.correct) right")
-                        .font(.subheadline)
-                    if entry.isTooEarlyToTell {
-                        Text("Too early to tell")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                HStack(spacing: 12) {
+                    TopicRing(entry: entry)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(entry.topic.capitalized)
+                            .font(.headline)
+                        Text("\(entry.answered) answered, \(entry.correct) right")
+                            .font(.subheadline)
+                        if entry.isTooEarlyToTell {
+                            Text("Too early to tell")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
                 .accessibilityElement(children: .combine)
