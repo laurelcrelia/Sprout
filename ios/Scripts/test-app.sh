@@ -4,6 +4,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
+# A Mac that has had Apple's command line tools may not be set to use Xcode in Terminal.
+if [[ "$(xcode-select -p 2> /dev/null)" != *.app/* && -d /Applications/Xcode.app ]]; then
+  export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+fi
+
 destinations=()
 for phone in "iPhone 15" "iPhone 13 mini"; do
   name="Sprout tests $phone"
