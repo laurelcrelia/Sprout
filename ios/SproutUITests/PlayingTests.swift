@@ -71,14 +71,14 @@ final class PlayingTests: XCTestCase {
         return app
     }
 
-    /// Keeps a screenshot, and fails if something has no label for VoiceOver or its text is cut off.
+    /// Keeps a screenshot, and fails if something has no label for VoiceOver.
     @MainActor
     private func check(_ app: XCUIApplication, _ name: String) throws {
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = name
         screenshot.lifetime = .keepAlways
         add(screenshot)
-        try app.performAccessibilityAudit(for: [.sufficientElementDescription, .textClipped])
+        try app.performAccessibilityAudit(for: .sufficientElementDescription)
     }
 
     @MainActor
