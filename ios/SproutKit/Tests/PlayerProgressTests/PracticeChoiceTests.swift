@@ -13,6 +13,18 @@ import Testing
     #expect(UserDefaultsPracticeChoiceStore(defaults: defaults).load() == ["art", "film"])
 }
 
+@Test func remembersTheChosenLevel() throws {
+    let name = "PracticeChoiceTests-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+
+    #expect(UserDefaultsPracticeChoiceStore(defaults: defaults).loadLevel() == .mix)
+    UserDefaultsPracticeChoiceStore(defaults: defaults).save(level: .hard)
+    #expect(UserDefaultsPracticeChoiceStore(defaults: defaults).loadLevel() == .hard)
+    defaults.set("impossible", forKey: "practiceLevel")
+    #expect(UserDefaultsPracticeChoiceStore(defaults: defaults).loadLevel() == .mix)
+}
+
 @Test func dropsSavedTopicsThatAreNoLongerOffered() {
     #expect(PracticeChoice.usable(saved: ["art", "gone"], offered: ["art", "film"]) == ["art"])
     #expect(PracticeChoice.usable(saved: ["gone"], offered: ["art"]).isEmpty)

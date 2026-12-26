@@ -13,6 +13,17 @@ enum Mode {
     static let practiceNote = "Practice never ends and doesn't change your daily result."
 }
 
+extension PracticeLevel {
+    var name: String {
+        switch self {
+        case .mix: "A mix of all"
+        case .easy: "Easy"
+        case .medium: "Medium"
+        case .hard: "Hard"
+        }
+    }
+}
+
 extension Day {
     /// "Today", or the date in words.
     var title: String {

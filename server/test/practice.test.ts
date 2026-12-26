@@ -59,7 +59,7 @@ const fill = (prefix: string, total: number, topic: string, content: string) =>
   db
     .prepare(
       `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${total})
-       INSERT INTO practice_questions (topic, prompt, content) SELECT ?, ? || i, ? FROM n`,
+       INSERT INTO practice_questions (topic, prompt, content, level) SELECT ?, ? || i, ?, 'easy' FROM n`,
     )
     .bind(topic, prefix, content)
     .run();
@@ -118,7 +118,7 @@ test("stops asking for more once there are enough", async () => {
   await db
     .prepare(
       `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1500)
-       INSERT INTO practice_questions (topic, prompt, content) SELECT 'art', i, '{}' FROM n`,
+       INSERT INTO practice_questions (topic, prompt, content, level) SELECT 'art', i, '{}', 'easy' FROM n`,
     )
     .run();
   await fill("t", 500, "art", '{"choices":["True","False"],"answerIndex":0}');
@@ -187,4 +187,69 @@ test("without topics, still serves a mix of everything", async () => {
 test("says so when the chosen topics have no questions", async () => {
   await save("art", "one");
   assert.equal((await fetchPath("/v1/practice?topics=film")).status, 404);
+});
+
+async function saveLevel(topic: string, prompt: string, level: string | null) {
+  await db
+    .prepare("INSERT INTO practice_questions (topic, prompt, content, level) VALUES (?, ?, ?, ?)")
+    .bind(topic, prompt, JSON.stringify({ choices: ["a", "b"], answerIndex: 0 }), level)
+    .run();
+}
+const levelOfOnlyQuestion = () => db.prepare("SELECT level FROM practice_questions").first("level");
+
+test("saves the level of a question", async () => {
+  triviaAnswers([{ ...islands, difficulty: "hard" }]);
+  await collectPracticeQuestions(db);
+  assert.equal(await levelOfOnlyQuestion(), "hard");
+});
+
+test("saves the level of a true or false question too", async () => {
+  triviaAnswers([{ ...statement, difficulty: "medium" }]);
+  await collectPracticeQuestions(db);
+  assert.equal(await levelOfOnlyQuestion(), "medium");
+});
+
+test("adds the level to a question saved before levels, and keeps one it has", async () => {
+  await saveLevel("geography", "Which of the following Japanese islands is the biggest?", null);
+  triviaAnswers([{ ...islands, difficulty: "easy" }]);
+  await collectPracticeQuestions(db);
+  assert.equal(await count(), 1);
+  assert.equal(await levelOfOnlyQuestion(), "easy");
+  mock.restoreAll();
+  triviaAnswers([{ ...islands, difficulty: "hard" }]);
+  await collectPracticeQuestions(db);
+  assert.equal(await levelOfOnlyQuestion(), "easy");
+});
+
+test("keeps collecting while the saved questions have no level", async () => {
+  await db
+    .prepare(
+      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1500)
+       INSERT INTO practice_questions (topic, prompt, content) SELECT 'art', i, '{}' FROM n`,
+    )
+    .run();
+  const fetched = triviaAnswers([islands]);
+  await collectPracticeQuestions(db);
+  assert.equal(fetched.mock.callCount(), 1);
+});
+
+test("serves only the chosen level, together with the chosen topics", async () => {
+  await saveLevel("art", "one", "easy");
+  await saveLevel("film", "two", "easy");
+  await saveLevel("art", "three", "hard");
+  await saveLevel("art", "four", null);
+  const prompts = async (path: string) =>
+    ((await (await fetchPath(path)).json()) as { questions: { prompt: string }[] }).questions
+      .map((q) => q.prompt)
+      .sort();
+  assert.deepEqual(await prompts("/v1/practice?level=easy"), ["one", "two"]);
+  assert.deepEqual(await prompts("/v1/practice?level=easy&topics=art"), ["one"]);
+  assert.deepEqual(await prompts("/v1/practice?topics=art"), ["four", "one", "three"]);
+  assert.equal((await practiceQuestions(db)).length, 4);
+});
+
+test("says so when the chosen level has no questions, and refuses unknown levels", async () => {
+  await saveLevel("art", "one", "easy");
+  assert.equal((await fetchPath("/v1/practice?level=hard")).status, 404);
+  assert.equal((await fetchPath("/v1/practice?level=impossible")).status, 400);
 });

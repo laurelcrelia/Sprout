@@ -50,6 +50,7 @@ final class PlayingTests: XCTestCase {
     func testPractice() throws {
         let app = try launch()
         tap(app.buttons["Practise"])
+        tap(app.buttons["Easy"])
         tap(app.buttons["Geography"])
         try check(app, "Topics")
         tap(app.buttons["Start practising"])

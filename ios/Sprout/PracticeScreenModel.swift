@@ -11,9 +11,17 @@ final class PracticeScreenModel {
     /// True while the player is choosing topics, before any question is shown.
     private(set) var isChoosing = true
     private(set) var offeredTopics: [String] = []
+    /// True once the topics are known, so that the choice can be shown.
+    private(set) var topicsLoaded = false
     /// Empty means everything.
     private(set) var chosenTopics: Set<String> = []
+    private(set) var chosenLevel: PracticeLevel = .mix
+    /// True when nothing at all matches the choice.
+    private(set) var noMatches = false
+    /// How many questions match the choice, when there are only a few. They come back more than once.
+    private(set) var fewMatches: Int?
     private var isLoading = false
+    private static let batchSize = 10
     /// Goes up when the topics change, so that questions asked for earlier are ignored.
     private var loadNumber = 0
     private let source: any QuestionSource
@@ -23,20 +31,18 @@ final class PracticeScreenModel {
         self.source = source
         self.choice = choice
         chosenTopics = choice.load()
+        chosenLevel = choice.loadLevel()
     }
 
-    /// Looks up the topics. If there is nothing to choose between, goes straight to a mix.
+    /// Looks up the topics. With only one or none to choose between, only the level is offered.
     func start() async {
-        guard isChoosing, offeredTopics.isEmpty else { return }
+        guard isChoosing, !topicsLoaded else { return }
         couldNotLoad = false
         do {
             let topics = try await source.practiceTopics()
-            if topics.count > 1 {
-                chosenTopics = PracticeChoice.usable(saved: chosenTopics, offered: topics)
-                offeredTopics = topics
-            } else {
-                await begin(topics: [])
-            }
+            offeredTopics = topics.count > 1 ? topics : []
+            chosenTopics = PracticeChoice.usable(saved: chosenTopics, offered: offeredTopics)
+            topicsLoaded = true
         } catch {
             couldNotLoad = true
         }
@@ -54,24 +60,26 @@ final class PracticeScreenModel {
         chosenTopics = []
     }
 
-    /// Practises the chosen topics, and remembers them for next time.
-    func startPractising() async {
-        choice.save(chosenTopics)
-        await begin(topics: chosenTopics)
+    func choose(_ level: PracticeLevel) {
+        chosenLevel = level
     }
 
-    func changeTopics() {
+    /// Practises the chosen topics and level, and remembers them for next time.
+    func startPractising() async {
+        choice.save(chosenTopics)
+        choice.save(level: chosenLevel)
+        isChoosing = false
+        await loadIfNeeded()
+    }
+
+    func changeChoice() {
         play = PracticePlay()
         loadNumber += 1
         isLoading = false
         couldNotLoad = false
+        noMatches = false
+        fewMatches = nil
         isChoosing = true
-    }
-
-    private func begin(topics: Set<String>) async {
-        chosenTopics = topics
-        isChoosing = false
-        await loadIfNeeded()
     }
 
     func loadIfNeeded() async {
@@ -80,8 +88,13 @@ final class PracticeScreenModel {
         couldNotLoad = false
         let number = loadNumber
         do {
-            let questions = try await source.practiceQuestions(topics: chosenTopics)
+            let questions = try await source.practiceQuestions(topics: chosenTopics, level: chosenLevel)
             guard number == loadNumber else { return }
+            if play.current == nil {
+                noMatches = questions.isEmpty
+                let isNarrowed = chosenLevel != .mix || !chosenTopics.isEmpty
+                fewMatches = isNarrowed && (1..<Self.batchSize).contains(questions.count) ? questions.count : nil
+            }
             play.add(questions)
         } catch {
             guard number == loadNumber else { return }

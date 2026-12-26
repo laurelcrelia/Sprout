@@ -40,12 +40,15 @@ public struct ServerQuestionSource: QuestionSource {
         return try Self.practiceTopics(from: data, response: response)
     }
 
-    public func practiceQuestions(topics: Set<String>) async throws -> [Question] {
+    public func practiceQuestions(topics: Set<String>, level: PracticeLevel) async throws -> [Question] {
         var address = server.appending(path: "v1/practice")
         if !topics.isEmpty {
             address = address.appending(queryItems: [
                 URLQueryItem(name: "topics", value: topics.sorted().joined(separator: ","))
             ])
+        }
+        if let name = level.serverName {
+            address = address.appending(queryItems: [URLQueryItem(name: "level", value: name)])
         }
         let (data, response) = try await session.data(from: address)
         return try Self.practiceQuestions(from: data, response: response)
@@ -75,7 +78,9 @@ public struct ServerQuestionSource: QuestionSource {
     }
 
     static func practiceQuestions(from data: Data, response: URLResponse) throws -> [Question] {
-        try decode(PracticeQuestions.self, from: data, response: response).questions
+        // Nothing matches the choice of topics and level.
+        if status(of: response) == 404 { return [] }
+        return try decode(PracticeQuestions.self, from: data, response: response).questions
     }
 
     static func practiceTopics(from data: Data, response: URLResponse) throws -> [String] {
