@@ -393,8 +393,32 @@ const problems: [string, Partial<Candidate>][] = [
   ["gives away the answer", { prompt: "How long can honey keep if it stays sealed?" }],
   ["quotes words that are not in the article", { quote: "Honey was invented in 1850 by a baker" }],
   ["has a bad length", { prompt: "?".repeat(201) }],
+  [
+    "points to something it doesn't name",
+    { prompt: "What material is the Cloisters Cross, a crucifix from this period, carved from?" },
+  ],
+  [
+    "points to something it doesn't name",
+    { prompt: "In which German city is the famous Shrine of the Three Kings, a reliquary from this period, kept?" },
+  ],
+  ["points to something it doesn't name", { prompt: "Who won the war that ended in a truce?" }],
   ["has an explanation of a bad length", { explanation: "Because." }],
 ];
+test("accepts questions that name their period or place", () => {
+  for (const prompt of [
+    "What material is the Cloisters Cross, a Romanesque crucifix, carved from?",
+    "Which food kept in the 1800s can still last thousands of years if it stays sealed?",
+    "Which food survived the Roman Empire and can keep for thousands of years?",
+    "Which food was once used to tell the time of year?",
+    "Which food was once called the king of sweets?",
+  ]) {
+    assert.equal(findProblem({ ...good, prompt }, article), null, prompt);
+  }
+});
+test("accepts an explanation that points back to what the question named", () => {
+  const explanation = "Honey was a food and a medicine at the same time, and this city grew rich on it.";
+  assert.equal(findProblem({ ...good, explanation }, article), null);
+});
 test("accepts a sound candidate", () => assert.equal(findProblem(good, article), null));
 for (const [problem, change] of problems) {
   test(`finds a candidate that ${problem}`, () => {

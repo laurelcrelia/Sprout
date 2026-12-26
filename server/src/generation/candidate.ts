@@ -102,6 +102,7 @@ export function findProblem(candidate: Candidate, article: Article): string | nu
         ? orderProblem(candidate, candidate.order)
         : choiceProblem(candidate);
   if (problem) return problem;
+  if (pointsAtSomethingUnnamed(candidate.prompt)) return "points to something it doesn't name";
   const text = normalize(article.text);
   const quotes = candidate.order ? candidate.order.quotes : [candidate.quote];
   if (quotes.some((words) => normalize(words).length < 15 || !text.includes(normalize(words)))) {
@@ -186,6 +187,21 @@ function choiceProblem(candidate: Candidate): string | null {
   }
   if (` ${normalize(candidate.prompt)} `.includes(` ${choices[0]} `)) return "gives away the answer";
   return null;
+}
+
+const THIS_THING =
+  /\b(this|these) (period|era|age|epoch|century|decade|city|town|country|region|war|battle|empire|dynasty|kingdom)s?\b/iu;
+const THE_THING = /\bthe (period|era|war|battle|empire|dynasty)\b/iu;
+
+/**
+ * Whether the question says "this period", "this city" or "the war" without naming it. The AI
+ * checker has the article, so it knows what is meant. Players don't. Only catches the plain cases,
+ * because a good question that is rejected has already been paid for.
+ */
+function pointsAtSomethingUnnamed(prompt: string): boolean {
+  // "the war" is fine when the question names something, such as a capitalised word or a year.
+  const named = /\p{L}\s+\p{Lu}|\p{N}/u.test(prompt);
+  return THIS_THING.test(prompt) || (!named && THE_THING.test(prompt));
 }
 
 /** Ignores differences in case, spacing and punctuation. */
