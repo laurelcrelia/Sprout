@@ -6,6 +6,20 @@ An iPhone app that makes learning general knowledge fun.
 
 You need Xcode 27, from the App Store. Open `ios/Sprout.xcodeproj`, pick an iPhone simulator at the top, and press the play button. The app gets its questions from the online server.
 
+## Test the app by itself
+
+These tests tap through a daily round and practice on an iPhone 15 and an iPhone 13 mini. They use example questions, so your own progress and the server are left alone.
+
+- **On your Mac:** press Command-U in Xcode for the simulator you have picked, or run this in Terminal, from this folder, for both iPhones:
+
+  ```
+  ios/Scripts/test-app.sh
+  ```
+
+  The screenshots are in `ios/build/app-tests.xcresult`, which opens in Xcode.
+
+- **On GitHub, from your phone:** add the `test-app` label to an issue, and its pull request is tested once when it opens. Or add the label to a pull request to test it now. To run it again, remove the label from the pull request and add it back. Each run uses some of GitHub's free Mac minutes.
+
 ## Run the server on your Mac
 
 Do this to try a change to the server before it goes online. You need [Node.js](https://nodejs.org) 22.18 or later.

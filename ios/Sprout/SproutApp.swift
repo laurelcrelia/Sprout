@@ -5,14 +5,21 @@ import SwiftUI
 
 @main
 struct SproutApp: App {
-    @State private var model = HomeScreenModel(
-        source: ServerQuestionSource(server: serverAddress),
-        progress: FileProgressStore(folder: .applicationSupportDirectory))
+    @State private var model = makeModel()
 
     var body: some Scene {
         WindowGroup {
             HomeScreen(model: model)
         }
+    }
+
+    private static func makeModel() -> HomeScreenModel {
+        #if DEBUG
+        if let model = HomeScreenModel.forAppTests() { return model }
+        #endif
+        return HomeScreenModel(
+            source: ServerQuestionSource(server: serverAddress),
+            progress: FileProgressStore(folder: .applicationSupportDirectory))
     }
 
     /// Set in Config/Server.xcconfig.
