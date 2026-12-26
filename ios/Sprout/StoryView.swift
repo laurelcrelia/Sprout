@@ -3,8 +3,6 @@ import SwiftUI
 
 /// The short story behind the answer, where it comes from, and a way to say it is wrong.
 struct StoryView: View {
-    static let scrollID = "story"
-
     let question: Question
     let onReport: ((QuestionReport.Reason) async throws -> Void)?
     @State private var reportState = ReportState.notSent

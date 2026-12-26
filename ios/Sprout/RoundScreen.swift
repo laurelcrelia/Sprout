@@ -70,43 +70,40 @@ private struct ResultView: View {
     let record: RoundRecord
     let model: RoundScreenModel
     @State private var isPractising = false
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         ContentUnavailableView {
             Label(record.score, systemImage: Mode.dailyIcon)
                 .foregroundStyle(Mode.dailyColor)
         } description: {
-            if let first = model.firstResult {
-                Text("Your first result was \(first.score), and it stays.")
-            }
-            if record.day == Day(.now) {
-                Text("Today's round is done. The next one comes tomorrow.")
-            } else {
-                Text("This round is done.")
+            VStack(spacing: 4) {
+                if let first = model.firstResult, first.score != record.score {
+                    Text("Your first result was \(first.score), and it stays.")
+                }
+                Text(record.day == Day(.now) ? "The next round comes tomorrow." : "This round is done.")
             }
         } actions: {
-            Button {
-                Task { await model.playAgain() }
-            } label: {
-                Label("Play this round again", systemImage: Mode.dailyIcon)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(Mode.dailyColor)
-            VStack(spacing: 4) {
+            VStack(spacing: 12) {
                 Button {
                     isPractising = true
                 } label: {
                     Label("Practise with other questions", systemImage: Mode.practiceIcon)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Mode.dailyColor)
+                .controlSize(.large)
+                Button {
+                    Task { await model.playAgain() }
+                } label: {
+                    Label("Play this round again", systemImage: "arrow.counterclockwise")
+                        .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
-                .tint(Mode.practiceColor)
-                Text(Mode.practiceNote)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+                .tint(.secondary)
+                .controlSize(.large)
             }
-            Button("Back to start") { dismiss() }
+            .padding(.horizontal, 24)
         }
         .fullScreenCover(isPresented: $isPractising) {
             PracticeScreen(model: model.practice())

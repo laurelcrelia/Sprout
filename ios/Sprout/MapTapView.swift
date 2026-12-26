@@ -7,7 +7,11 @@ struct MapTapView: View {
     @State private var attempt: MapTapAttempt
     @State private var tapped: CLLocationCoordinate2D?
     /// Starts as far out as the map goes, so the opening view gives nothing away.
-    @State private var camera = MapCameraPosition.rect(.world)
+    /// The whole world, or as much of it as fits.
+    @State private var camera = MapCameraPosition.region(
+        MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: 0, longitude: 0),
+            span: MKCoordinateSpan(latitudeDelta: 180, longitudeDelta: 360)))
 
     private let onAnswer: (Bool) -> Void
 
@@ -35,6 +39,8 @@ struct MapTapView: View {
                 }
                 // Satellite pictures, because every other style has the names of places on it.
                 .mapStyle(.imagery)
+                // Once answered, the map lets go of touches so the page can scroll past it.
+                .mapInteractionModes(attempt.isCorrect == nil ? .all : [])
                 .onTapGesture { point in
                     guard attempt.isCorrect == nil, let coordinate = proxy.convert(point, from: .local)
                     else { return }
@@ -52,7 +58,7 @@ struct MapTapView: View {
                 Text(
                     attempt.isCorrect == true
                         ? "Right! You were \(Int(distance)) km away."
-                        : "\(Int(distance)) km away. It's \(attempt.question.placeName)."
+                        : "\(Int(distance)) km away."
                 )
                 .font(.headline)
             } else {

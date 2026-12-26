@@ -28,10 +28,18 @@ struct QuestionView: View {
                 case .numberGuess(let content):
                     NumberGuessView(content, onAnswer: onAnswer)
                 }
-                story.id(StoryView.scrollID)
+                story
             }
             .padding(24)
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        // Text that scrolls up fades out instead of being sliced under the bar above.
+        .mask {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 12)
+                Rectangle()
+            }
         }
     }
 }

@@ -16,10 +16,15 @@ struct NumberGuessView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(question.format(attempt.guess))
-                .font(.largeTitle.bold())
-                .monospacedDigit()
-                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Your guess")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Text(question.format(attempt.guess))
+                    .font(.largeTitle.bold())
+                    .monospacedDigit()
+            }
+            .accessibilityHidden(true)
 
             Slider(
                 value: Binding(
@@ -59,11 +64,15 @@ struct NumberGuessView: View {
                 Text("Slide to your guess. Close is good enough.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                Button("Confirm") {
+                Button {
                     attempt.confirm()
                     if let isCorrect = attempt.isCorrect { onAnswer(isCorrect) }
+                } label: {
+                    Text("Confirm").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(Mode.dailyColor)
+                .controlSize(.large)
                 .disabled(!attempt.hasMoved)
             }
         }

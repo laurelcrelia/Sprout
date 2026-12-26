@@ -15,7 +15,7 @@ struct PutInOrderView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(attempt.isChecked ? "Your order:" : "Use the arrows to put these in order, earliest or first at the top.")
+            Text(attempt.isChecked ? "Your order:" : "Use the arrows. First or earliest at the top.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
@@ -52,20 +52,39 @@ struct PutInOrderView: View {
                 .padding(.horizontal)
                 .padding(.vertical, 8)
                 .frame(minHeight: 60)
-                .background(.quaternary, in: .rect(cornerRadius: 16))
+                .background(rowFill(at: index, item: item), in: .rect(cornerRadius: 16))
+                .overlay {
+                    if let colour = verdict(at: index, item: item) {
+                        RoundedRectangle(cornerRadius: 16).strokeBorder(colour, lineWidth: 3)
+                    }
+                }
             }
 
             if !attempt.isChecked {
-                Button("Check") {
+                Button {
                     attempt.check()
                     if let isCorrect = attempt.isCorrect { onAnswer(isCorrect) }
+                } label: {
+                    Text("Check").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(Mode.dailyColor)
+                .controlSize(.large)
             }
         }
         .sensoryFeedback(trigger: attempt.isCorrect) { _, isCorrect in
             isCorrect.map { $0 ? .success : .error }
         }
+    }
+
+    /// Green or red once checked, as in multiple choice.
+    private func verdict(at index: Int, item: String) -> Color? {
+        guard attempt.isChecked else { return nil }
+        return item == attempt.question.items[index] ? Mode.dailyColor : .red
+    }
+
+    private func rowFill(at index: Int, item: String) -> AnyShapeStyle {
+        verdict(at: index, item: item).map { AnyShapeStyle($0.opacity(0.2)) } ?? AnyShapeStyle(.quaternary)
     }
 
     /// Big enough to tap easily.
