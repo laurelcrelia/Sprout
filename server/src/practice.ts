@@ -17,20 +17,24 @@ const topics = new Map([
   ["Animals", "animals"],
 ]);
 
-/** Plenty for practice, and reached within a few days of hourly requests. */
+/** Plenty for practice with a level, and reached within a few days of hourly requests. */
 const ENOUGH = 1_500;
+export const LEVELS = ["easy", "medium", "hard"];
 const SERVED_AT_ONCE = 10;
 const source = { title: "Open Trivia Database", url: "https://opentdb.com" };
 
 interface TriviaResponse {
   response_code: number;
   /** Every text is percent-encoded. */
-  results: { category: string; question: string; correct_answer: string; incorrect_answers: string[] }[];
+  results: { category: string; difficulty?: string; question: string; correct_answer: string; incorrect_answers: string[] }[];
 }
 
 /** Saves up to 50 more questions. Makes one request, because more than one in 5 seconds is refused. */
 export async function collectPracticeQuestions(db: D1Database): Promise<void> {
-  const saved = await db.prepare("SELECT count(*) AS count FROM practice_questions").first<number>("count");
+  // Questions saved before levels existed don't count: they are collected again, with their level.
+  const saved = await db
+    .prepare("SELECT count(*) AS count FROM practice_questions WHERE level IS NOT NULL")
+    .first<number>("count");
   if (saved! >= ENOUGH) return;
 
   const response = await fetch("https://opentdb.com/api.php?amount=50&type=multiple&encode=url3986", {
@@ -41,7 +45,8 @@ export async function collectPracticeQuestions(db: D1Database): Promise<void> {
   if (response_code !== 0) throw new Error(`Open Trivia Database answered with code ${response_code}`);
 
   const insert = db.prepare(
-    "INSERT OR IGNORE INTO practice_questions (topic, prompt, content) VALUES (?, ?, ?)",
+    `INSERT INTO practice_questions (topic, prompt, content, level) VALUES (?, ?, ?, ?)
+     ON CONFLICT (prompt) DO UPDATE SET level = excluded.level WHERE practice_questions.level IS NULL`,
   );
   const inserts = results.flatMap((result) => {
     const topic = topics.get(decodeURIComponent(result.category));
@@ -50,8 +55,14 @@ export async function collectPracticeQuestions(db: D1Database): Promise<void> {
     if (!topic || new Set([answer, ...choices]).size !== choices.length + 1) return [];
     const answerIndex = Math.floor(Math.random() * (choices.length + 1));
     choices.splice(answerIndex, 0, answer);
+    const level = LEVELS.includes(result.difficulty ?? "") ? result.difficulty : null;
     return [
-      insert.bind(topic, decodeURIComponent(result.question).trim(), JSON.stringify({ choices, answerIndex })),
+      insert.bind(
+        topic,
+        decodeURIComponent(result.question).trim(),
+        JSON.stringify({ choices, answerIndex }),
+        level,
+      ),
     ];
   });
   if (inserts.length > 0) await db.batch(inserts);
@@ -67,15 +78,23 @@ export async function practiceTopics(db: D1Database): Promise<string[]> {
 
 type Row = { id: number; topic: string; prompt: string; content: string };
 
-/** A few random questions, from the given topics if there are any, otherwise from everything. */
-export async function practiceQuestions(db: D1Database, topics: string[] = []): Promise<Question[]> {
-  if (topics.length === 0) return randomQuestions(db);
+/**
+ * A few random questions, from the given topics and level if there are any, otherwise from everything.
+ * Questions without a level are never served for a level.
+ */
+export async function practiceQuestions(
+  db: D1Database,
+  topics: string[] = [],
+  level?: string,
+): Promise<Question[]> {
+  if (topics.length === 0 && !level) return randomQuestions(db);
   const { results } = await db
     .prepare(
       `SELECT id, topic, prompt, content FROM practice_questions
-       WHERE topic IN (SELECT value FROM json_each(?)) ORDER BY random() LIMIT ?`,
+       WHERE (?1 = '[]' OR topic IN (SELECT value FROM json_each(?1))) AND (?2 IS NULL OR level = ?2)
+       ORDER BY random() LIMIT ?3`,
     )
-    .bind(JSON.stringify(topics), SERVED_AT_ONCE)
+    .bind(JSON.stringify(topics), level ?? null, SERVED_AT_ONCE)
     .all<Row>();
   return results.map(toQuestion);
 }

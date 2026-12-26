@@ -16,10 +16,10 @@ struct PracticeScreen: View {
                 if model.isChoosing {
                     if model.couldNotLoad {
                         unavailable("Can't get the topics") { await model.start() }
-                    } else if model.offeredTopics.isEmpty {
+                    } else if !model.topicsLoaded {
                         ProgressView("Finding topics…")
                     } else {
-                        TopicChoice(model: model)
+                        PracticeChoiceList(model: model)
                     }
                 } else if let question = model.play.current {
                     VStack(spacing: 0) {
@@ -27,12 +27,28 @@ struct PracticeScreen: View {
                             .font(.footnote.bold())
                             .foregroundStyle(Mode.practiceColor)
                             .padding(.top, 8)
+                        if let few = model.fewMatches {
+                            Text("Only \(few) \(few == 1 ? "question matches" : "questions match") your choice so far, so you will see \(few == 1 ? "it" : "them") again.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal)
+                                .padding(.top, 4)
+                        }
                         QuestionPage(question: question, result: model.play.currentResult) {
                             model.answer(correctly: $0)
                         } onNext: {
                             Task { await model.moveOn() }
                         }
                         Credit()
+                    }
+                } else if model.noMatches {
+                    ContentUnavailableView {
+                        Label("No questions for your choice yet", systemImage: "questionmark.circle")
+                    } description: {
+                        Text("Try another level or other topics. More questions are added every day.")
+                    } actions: {
+                        Button("Change your choice") { model.changeChoice() }
                     }
                 } else if model.couldNotLoad {
                     unavailable("Can't get more questions") { await model.loadIfNeeded() }
@@ -46,9 +62,10 @@ struct PracticeScreen: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Back to start") { dismiss() }
                 }
-                if !model.isChoosing && !model.offeredTopics.isEmpty {
+                if !model.isChoosing && model.topicsLoaded {
                     ToolbarItem(placement: .primaryAction) {
-                        Button("Topics") { model.changeTopics() }
+                        Button("Change") { model.changeChoice() }
+                            .accessibilityLabel("Change topics and level")
                     }
                 }
             }
@@ -71,27 +88,39 @@ struct PracticeScreen: View {
 
     private var title: String {
         let play = model.play
-        if model.isChoosing { return "Choose topics" }
+        if model.isChoosing { return model.offeredTopics.isEmpty ? "Choose a level" : "Choose what to practise" }
+        if model.noMatches { return "Practice" }
         return play.answeredCount == 0 ? "Practice" : "\(play.correctCount) of \(play.answeredCount) right"
     }
 }
 
-private struct TopicChoice: View {
+private struct PracticeChoiceList: View {
     let model: PracticeScreenModel
 
     var body: some View {
         List {
-            Section {
-                Button {
-                    model.chooseEverything()
-                } label: {
-                    row("Everything", isChosen: model.chosenTopics.isEmpty)
-                }
-                ForEach(model.offeredTopics, id: \.self) { topic in
+            Section("Level") {
+                ForEach(PracticeLevel.allCases, id: \.self) { level in
                     Button {
-                        model.toggle(topic)
+                        model.choose(level)
                     } label: {
-                        row(topic.capitalized, isChosen: model.chosenTopics.contains(topic))
+                        row(level.name, isChosen: model.chosenLevel == level)
+                    }
+                }
+            }
+            if !model.offeredTopics.isEmpty {
+                Section("Topics") {
+                    Button {
+                        model.chooseEverything()
+                    } label: {
+                        row("Everything", isChosen: model.chosenTopics.isEmpty)
+                    }
+                    ForEach(model.offeredTopics, id: \.self) { topic in
+                        Button {
+                            model.toggle(topic)
+                        } label: {
+                            row(topic.capitalized, isChosen: model.chosenTopics.contains(topic))
+                        }
                     }
                 }
             }

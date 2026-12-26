@@ -3,7 +3,7 @@ import { writeQuestions } from "./generation/run.ts";
 import { settings } from "./generation/settings.ts";
 import { Store } from "./generation/store.ts";
 import { Wikipedia } from "./generation/wikipedia.ts";
-import { collectPracticeQuestions, practiceQuestions, practiceTopics } from "./practice.ts";
+import { LEVELS, collectPracticeQuestions, practiceQuestions, practiceTopics } from "./practice.ts";
 import { latestQuestion } from "./questions.ts";
 import { REASONS, saveReport } from "./reports.ts";
 import { planRounds, roundDays, roundFor } from "./rounds.ts";
@@ -42,7 +42,10 @@ export default {
     if (pathname === "/v1/practice") {
       // Older versions of the app send no topics and get a mix of everything.
       const topics = (searchParams.get("topics") ?? "").split(",").filter(Boolean);
-      const questions = await practiceQuestions(env.DB, topics);
+      // Older versions of the app send no level and get a mix of all levels.
+      const level = searchParams.get("level") ?? undefined;
+      if (level !== undefined && !LEVELS.includes(level)) return problem(400, "Level is easy, medium or hard");
+      const questions = await practiceQuestions(env.DB, topics, level);
       return questions.length > 0 ? json({ questions }) : problem(404, "No practice questions yet");
     }
     // Only the first version of the app uses this.

@@ -11,8 +11,9 @@ public protocol QuestionSource: Sendable {
     func practiceTopics() async throws -> [String]
 
     /// A few random questions, for playing on after the round. Some may come back another time.
-    /// Only from the given topics, or from all of them if there are none.
-    func practiceQuestions(topics: Set<String>) async throws -> [Question]
+    /// Only from the given topics, or from all of them if there are none, and only of the given level.
+    /// Fewer than usual, or none, when there are not enough of that kind.
+    func practiceQuestions(topics: Set<String>, level: PracticeLevel) async throws -> [Question]
 
     /// Tells the server a question is wrong or unclear. Throws if it didn't get there.
     func send(_ report: QuestionReport) async throws
