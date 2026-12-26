@@ -43,9 +43,16 @@ struct HomeScreen: View {
                     Button {
                         isPractising = true
                     } label: {
-                        Label("Keep practising", systemImage: "infinity")
-                            .foregroundStyle(.primary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Label("Practise", systemImage: Mode.practiceIcon)
+                                .foregroundStyle(Mode.practiceColor)
+                            Text(Mode.practiceNote)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
+                    .accessibilityLabel("Practise")
+                    .accessibilityHint(Mode.practiceNote)
                     NavigationLink {
                         TopicsScreen(summary: model.topics)
                     } label: {
@@ -99,7 +106,7 @@ private struct TodayCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Today's round")
+            Label("Today's round", systemImage: Mode.dailyIcon)
                 .font(isFinished ? .headline : .title2.bold())
                 .foregroundStyle(isFinished ? Color.primary : Color.white)
             Text(status)

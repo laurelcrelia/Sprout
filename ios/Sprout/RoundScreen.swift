@@ -70,22 +70,43 @@ private struct ResultView: View {
     let record: RoundRecord
     let model: RoundScreenModel
     @State private var isPractising = false
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         ContentUnavailableView {
-            Label(record.score, systemImage: "leaf.fill")
+            Label(record.score, systemImage: Mode.dailyIcon)
+                .foregroundStyle(Mode.dailyColor)
         } description: {
             if let first = model.firstResult {
                 Text("Your first result was \(first.score), and it stays.")
-            } else if record.day == Day(.now) {
-                Text("A new round is ready tomorrow.")
+            }
+            if record.day == Day(.now) {
+                Text("Today's round is done. The next one comes tomorrow.")
+            } else {
+                Text("This round is done.")
             }
         } actions: {
-            Button("Keep practising") { isPractising = true }
-                .buttonStyle(.borderedProminent)
-            Button("Play again") {
+            Button {
                 Task { await model.playAgain() }
+            } label: {
+                Label("Play this round again", systemImage: Mode.dailyIcon)
             }
+            .buttonStyle(.borderedProminent)
+            .tint(Mode.dailyColor)
+            VStack(spacing: 4) {
+                Button {
+                    isPractising = true
+                } label: {
+                    Label("Practise with other questions", systemImage: Mode.practiceIcon)
+                }
+                .buttonStyle(.bordered)
+                .tint(Mode.practiceColor)
+                Text(Mode.practiceNote)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            Button("Back to start") { dismiss() }
         }
         .fullScreenCover(isPresented: $isPractising) {
             PracticeScreen(model: model.practice())
