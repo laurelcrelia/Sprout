@@ -43,6 +43,17 @@ import Testing
     #expect(play.current?.id == "b")
 }
 
+@Test func practiceDoesNotRepeatAQuestionStraightAway() throws {
+    var play = PracticePlay()
+    play.add(try questions("a", "b"))
+    for _ in 0..<2 {
+        play.answerCurrent(correctly: true)
+        play.moveOn()
+    }
+    play.add(try questions("b", "a"))
+    #expect(play.current?.id == "a")
+}
+
 @Test func practiceRepeatsQuestionsWhenThereIsNothingElse() throws {
     var play = PracticePlay()
     play.add(try questions("a"))
