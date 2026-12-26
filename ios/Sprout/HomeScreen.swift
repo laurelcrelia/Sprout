@@ -24,15 +24,15 @@ struct HomeScreen: View {
                     Image("Logo")
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 88, height: 88)
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .frame(width: 44, height: 44)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         .accessibilityLabel("Sprout logo")
                         .frame(maxWidth: .infinity)
                         .listRowBackground(Color.clear)
                 }
                 Section("Today") {
                     if let today = model.overview.today {
-                        RoundRow(title: "Today's round", record: today.record, day: today.day)
+                        TodayCard(record: today.record) { path = [today.day] }
                     } else if model.isLoading {
                         ProgressView()
                             .frame(maxWidth: .infinity)
@@ -44,6 +44,7 @@ struct HomeScreen: View {
                         isPractising = true
                     } label: {
                         Label("Keep practising", systemImage: "infinity")
+                            .foregroundStyle(.primary)
                     }
                     NavigationLink {
                         TopicsScreen(summary: model.topics)
@@ -89,21 +90,38 @@ private struct RoundDestination: View {
     }
 }
 
-private struct RoundRow: View {
-    let title: String
+/// Today's round: bold with a button until it is finished, then calm with the score.
+private struct TodayCard: View {
     let record: RoundRecord?
-    let day: Day
+    let open: () -> Void
+
+    private var isFinished: Bool { record?.isFinished ?? false }
 
     var body: some View {
-        NavigationLink(value: day) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.headline)
-                Text(status)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Today's round")
+                .font(isFinished ? .headline : .title2.bold())
+                .foregroundStyle(isFinished ? Color.primary : Color.white)
+            Text(status)
+                .font(.subheadline)
+                .foregroundStyle(isFinished ? Color.secondary : Color.white.opacity(0.9))
+            if isFinished {
+                Button("See your result", action: open)
+                    .buttonStyle(.bordered)
+            } else {
+                Button(action: open) {
+                    Text(record == nil ? "Play today's round" : "Continue today's round")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.white)
+                .foregroundStyle(.green)
+                .controlSize(.large)
             }
         }
+        .padding(.vertical, 6)
+        .listRowBackground(isFinished ? nil : Color.green)
     }
 
     private var status: String {
