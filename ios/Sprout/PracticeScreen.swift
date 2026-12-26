@@ -23,6 +23,10 @@ struct PracticeScreen: View {
                     }
                 } else if let question = model.play.current {
                     VStack(spacing: 0) {
+                        Label("Practice · doesn't change your daily result", systemImage: Mode.practiceIcon)
+                            .font(.footnote.bold())
+                            .foregroundStyle(Mode.practiceColor)
+                            .padding(.top, 8)
                         QuestionPage(question: question, result: model.play.currentResult) {
                             model.answer(correctly: $0)
                         } onNext: {
@@ -40,7 +44,7 @@ struct PracticeScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { dismiss() }
+                    Button("Back to start") { dismiss() }
                 }
                 if !model.isChoosing && !model.offeredTopics.isEmpty {
                     ToolbarItem(placement: .primaryAction) {

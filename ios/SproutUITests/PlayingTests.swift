@@ -49,14 +49,14 @@ final class PlayingTests: XCTestCase {
     @MainActor
     func testPractice() throws {
         let app = try launch()
-        tap(app.buttons["Keep practising"])
+        tap(app.buttons["Practise"])
         tap(app.buttons["Geography"])
         try check(app, "Topics")
         tap(app.buttons["Start practising"])
         tap(app.buttons["Honshu"])
         expect(app.navigationBars["1 of 1 right"])
         try check(app, "Practice")
-        tap(app.buttons["Done"])
+        tap(app.buttons["Back to start"])
         expect(app.navigationBars["Sprout"])
     }
 
