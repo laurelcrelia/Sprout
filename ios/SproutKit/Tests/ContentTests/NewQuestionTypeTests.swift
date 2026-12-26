@@ -55,6 +55,44 @@ private func decode(_ file: String) throws -> Question {
     #expect(abs(km - 344) < 5)
 }
 
+@Test func readsANumberQuestion() throws {
+    let question = try decode("sample-number-question.json")
+    guard case .numberGuess(let content) = question.kind else {
+        Issue.record("Expected number guess")
+        return
+    }
+    #expect(content.tolerance == 500)
+    #expect(question.answer == "8,849 metres")
+    #expect(question.isRightWhenClose)
+    #expect(content.formatWithoutUnit(10000) == "10,000")
+    #expect(content.formatGap(1) == "1")
+    #expect(content.formatGap(349) == "349 metres")
+}
+
+@Test func showsYearsAndGaps() throws {
+    let json = """
+        {"id":"x","type":"number_guess","topic":"t","prompt":"?","explanation":"",
+         "content":{"unit":"year","answer":-44,"min":-100,"max":100,"tolerance":5,"step":1},
+         "source":{"title":"","url":"https://sprout.test"}}
+        """
+    let question = try JSONDecoder().decode(Question.self, from: Data(json.utf8))
+    #expect(question.answer == "44 BC")
+    guard case .numberGuess(let content) = question.kind else { return }
+    #expect(content.formatGap(1) == "1 year")
+    #expect(content.formatGap(30) == "30 years")
+}
+
+@Test func rejectsAnAnswerOffTheSlider() {
+    let json = """
+        {"id":"x","type":"number_guess","topic":"t","prompt":"?","explanation":"",
+         "content":{"answer":500,"min":0,"max":100,"tolerance":5,"step":1},
+         "source":{"title":"","url":"https://sprout.test"}}
+        """
+    #expect(throws: DecodingError.self) {
+        try JSONDecoder().decode(Question.self, from: Data(json.utf8))
+    }
+}
+
 @Test func skipsANewTypeAnOlderAppCannotRead() throws {
     let round = """
         {"questions":[

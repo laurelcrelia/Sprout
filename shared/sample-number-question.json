@@ -1,0 +1,19 @@
+{
+  "id": "sample-number-1",
+  "type": "number_guess",
+  "topic": "geography",
+  "prompt": "How tall is Mount Everest?",
+  "content": {
+    "unit": "metres",
+    "answer": 8849,
+    "min": 0,
+    "max": 10000,
+    "tolerance": 500,
+    "step": 50
+  },
+  "explanation": "Everest's summit is about 8,849 metres above sea level, and it grows by a few millimetres each year as India pushes into Asia.",
+  "source": {
+    "title": "Mount Everest, Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Mount_Everest"
+  }
+}

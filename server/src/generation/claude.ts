@@ -1,17 +1,22 @@
 import Anthropic, { type AutoParseableOutputFormat } from "@anthropic-ai/sdk";
 import { jsonSchemaOutputFormat } from "@anthropic-ai/sdk/helpers/json-schema";
-import type { Candidate } from "./candidate.ts";
+import { type Candidate, numberInWords } from "./candidate.ts";
 import type { Article } from "./wikipedia.ts";
 
 /** A candidate as a player would see it. */
 export interface Quiz {
   prompt: string;
-  choices: string[];
+  /** For a multiple-choice question. */
+  choices?: string[];
+  /** For a guess-the-number question: the ends of the slider and what the number counts. */
+  slider?: { min: number; max: number; unit: string };
 }
 
 export interface Verdict {
   /** The choice the checker picked without being told the answer, or `null` if none or several fit. */
   pickedIndex: number | null;
+  /** For a guess-the-number question: the checker's own answer, or `null` if the article doesn't settle it. */
+  pickedNumber: number | null;
   clear: boolean;
   /** From 1 (dull) to 5 (you'd tell a friend). */
   interest: number;
@@ -48,11 +53,20 @@ Write questions that:
 
 The explanation is two or three short, warm sentences in your own words that tell the story behind the answer, with a concrete detail that isn't in the question. Use only facts from the article. The quote is copied word for word from the article and proves the answer.
 
+You may also write at most one guess-the-number question, in "number_questions", when the article gives a striking number that will not change: a year, a height, a length, a count. The player slides to a number and is right if close enough. For it:
+- the answer is a whole number the article states, and the quote contains it
+- the prompt asks for it without saying it, such as "In what year ...?" or "How tall is ...?"
+- unit is "year" for years (use negative numbers for BC), otherwise the plural unit such as "metres", or an empty string if it counts nothing
+- min and max are the ends of the slider: a range that makes sense for the question without hinting at the answer, with the answer well inside it but not near the middle, where the slider starts
+- tolerance is how far off a guess may be and still be right: about a twentieth of the range, so that careful guessing is rewarded and one lucky slide is not
+Number questions count towards the number of questions asked for.
+
 If the article can't support the number of questions asked for, write fewer.`;
 
 const CHECKER = `You check quiz questions before they are published. You are given a Wikipedia article, the questions, and questions that were published earlier. For each question:
 
-- picked_index: the choice the article shows to be right, counting from 0. Use null if no choice or more than one choice could be right, or if the article doesn't settle it.
+- picked_index: for a multiple-choice question, the choice the article shows to be right, counting from 0. Use null if no choice or more than one choice could be right, or if the article doesn't settle it. Always null for a guess-the-number question.
+- picked_number: for a guess-the-number question (it has a "slider"), the whole number the article gives as the answer, or null if the article doesn't settle it. Give the exact number, and a negative one for a year BC. Always null for a multiple-choice question.
 - clear: false if the wording is ambiguous, relies on having seen the article, or gives the answer away, for example when the right choice looks like a word in the question.
 - interest: how much a curious adult with no background in the subject would enjoy learning the answer. Most questions deserve 2 or 3.
   5: they would tell a friend tonight. Example: which food can keep for thousands of years?
@@ -89,8 +103,27 @@ const candidatesFormat = jsonSchemaOutputFormat({
         additionalProperties: false,
       },
     },
+    number_questions: {
+      type: "array",
+      description: "At most one",
+      items: {
+        type: "object",
+        properties: {
+          quote: { type: "string" },
+          prompt: { type: "string", description: "The question, at most 150 characters" },
+          answer: { type: "integer" },
+          unit: { type: "string" },
+          min: { type: "integer" },
+          max: { type: "integer" },
+          tolerance: { type: "integer" },
+          explanation: { type: "string", description: "At most 350 characters" },
+        },
+        required: ["quote", "prompt", "answer", "unit", "min", "max", "tolerance", "explanation"],
+        additionalProperties: false,
+      },
+    },
   },
-  required: ["questions"],
+  required: ["questions", "number_questions"],
   additionalProperties: false,
 });
 
@@ -104,6 +137,7 @@ const verdictsFormat = jsonSchemaOutputFormat({
         type: "object",
         properties: {
           picked_index: { anyOf: [{ type: "integer" }, { type: "null" }] },
+          picked_number: { anyOf: [{ type: "integer" }, { type: "null" }] },
           clear: { type: "boolean" },
           interest: { type: "integer", enum: [1, 2, 3, 4, 5] },
           in_good_taste: { type: "boolean" },
@@ -111,6 +145,7 @@ const verdictsFormat = jsonSchemaOutputFormat({
         },
         required: [
           "picked_index",
+          "picked_number",
           "clear",
           "interest",
           "in_good_taste",
@@ -157,19 +192,34 @@ export class Claude implements QuestionAI {
   }
 
   async write(article: Article, topic: string, count: number): Promise<Candidate[]> {
-    const { questions } = await this.ask(
+    const { questions, number_questions } = await this.ask(
       WRITER,
       `${inTags(article)}\n\nTopic: ${topic}\nWrite ${count} questions.`,
       candidatesFormat,
       8_000,
     );
-    return questions.slice(0, count).map((question) => ({
+    const numbers = number_questions.slice(0, 1).map((question) => ({
+      prompt: question.prompt,
+      answer: numberInWords(question.answer, question.unit.trim()),
+      wrongAnswers: [],
+      explanation: question.explanation,
+      quote: question.quote,
+      number: {
+        value: question.answer,
+        min: question.min,
+        max: question.max,
+        tolerance: question.tolerance,
+        unit: question.unit.trim(),
+      },
+    }));
+    const choices = questions.slice(0, count - numbers.length).map((question) => ({
       prompt: question.prompt,
       answer: question.answer,
       wrongAnswers: question.wrong_answers,
       explanation: question.explanation,
       quote: question.quote,
     }));
+    return [...choices, ...numbers];
   }
 
   async answerBlind(article: Article, quizzes: Quiz[], earlierPrompts: string[]): Promise<Verdict[]> {
@@ -182,6 +232,7 @@ export class Claude implements QuestionAI {
     );
     return sameLength(verdicts, quizzes).map((verdict) => ({
       pickedIndex: verdict.picked_index,
+      pickedNumber: verdict.picked_number,
       clear: verdict.clear,
       interest: verdict.interest,
       inGoodTaste: verdict.in_good_taste,

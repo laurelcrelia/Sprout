@@ -25,6 +25,8 @@ struct QuestionView: View {
                     MapTapView(content, onAnswer: onAnswer)
                 case .putInOrder(let content):
                     PutInOrderView(content, onAnswer: onAnswer)
+                case .numberGuess(let content):
+                    NumberGuessView(content, onAnswer: onAnswer)
                 }
                 story.id(StoryView.scrollID)
             }

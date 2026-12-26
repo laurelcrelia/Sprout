@@ -1,4 +1,4 @@
-import type { Candidate } from "./candidate.ts";
+import { type Candidate, numberContent } from "./candidate.ts";
 import type { Quiz } from "./claude.ts";
 import type { Article } from "./wikipedia.ts";
 
@@ -92,18 +92,20 @@ export class Store {
     const insert = this.db.prepare(
       `INSERT INTO questions
          (id, type, topic, prompt, content, explanation, source_title, source_url, run_id)
-       VALUES (?, 'multiple_choice', ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     await this.db.batch(
       questions.map(({ candidate, quiz }) =>
         insert.bind(
           crypto.randomUUID(),
+          candidate.number ? "number_guess" : "multiple_choice",
           topic,
           quiz.prompt,
-          JSON.stringify({
-            choices: quiz.choices,
-            answerIndex: quiz.choices.indexOf(candidate.answer),
-          }),
+          JSON.stringify(
+            candidate.number
+              ? numberContent(candidate.number)
+              : { choices: quiz.choices, answerIndex: quiz.choices!.indexOf(candidate.answer) },
+          ),
           candidate.explanation,
           `${article.title}, Wikipedia`,
           article.url,
