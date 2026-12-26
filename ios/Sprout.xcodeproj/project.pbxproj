@@ -10,16 +10,32 @@
 		5A0000000000000000000001 /* SproutKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5A0000000000000000000002 /* SproutKit */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		5A0000000000000000000016 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5A000000000000000000000F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5A000000000000000000000B;
+			remoteInfo = Sprout;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		5A0000000000000000000003 /* Sprout.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Sprout.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5A0000000000000000000004 /* Server.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Server.xcconfig; sourceTree = "<group>"; };
 		5A0000000000000000000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		5A0000000000000000000017 /* SproutUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SproutUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		5A0000000000000000000006 /* Sprout */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Sprout;
+			sourceTree = "<group>";
+		};
+		5A0000000000000000000018 /* SproutUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SproutUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -33,6 +49,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5A0000000000000000000019 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -40,6 +63,7 @@
 			isa = PBXGroup;
 			children = (
 				5A0000000000000000000006 /* Sprout */,
+				5A0000000000000000000018 /* SproutUITests */,
 				5A0000000000000000000009 /* Config */,
 				5A000000000000000000000A /* Products */,
 			);
@@ -58,6 +82,7 @@
 			isa = PBXGroup;
 			children = (
 				5A0000000000000000000003 /* Sprout.app */,
+				5A0000000000000000000017 /* SproutUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -88,6 +113,27 @@
 			productReference = 5A0000000000000000000003 /* Sprout.app */;
 			productType = "com.apple.product-type.application";
 		};
+		5A000000000000000000001C /* SproutUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A000000000000000000001D /* Build configuration list for PBXNativeTarget "SproutUITests" */;
+			buildPhases = (
+				5A000000000000000000001B /* Sources */,
+				5A0000000000000000000019 /* Frameworks */,
+				5A000000000000000000001A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5A000000000000000000001E /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				5A0000000000000000000018 /* SproutUITests */,
+			);
+			name = SproutUITests;
+			productName = SproutUITests;
+			productReference = 5A0000000000000000000017 /* SproutUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -95,6 +141,11 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
+				TargetAttributes = {
+					5A000000000000000000001C = {
+						TestTargetID = 5A000000000000000000000B;
+					};
+				};
 			};
 			buildConfigurationList = 5A0000000000000000000010 /* Build configuration list for PBXProject "Sprout" */;
 			developmentRegion = en;
@@ -114,12 +165,20 @@
 			projectRoot = "";
 			targets = (
 				5A000000000000000000000B /* Sprout */,
+				5A000000000000000000001C /* SproutUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		5A000000000000000000000E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A000000000000000000001A /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -136,7 +195,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5A000000000000000000001B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		5A000000000000000000001E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5A000000000000000000000B /* Sprout */;
+			targetProxy = 5A0000000000000000000016 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		5A0000000000000000000012 /* Debug */ = {
@@ -207,6 +281,30 @@
 			};
 			name = Release;
 		};
+		5A000000000000000000001F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sproutquiz.app.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Sprout;
+			};
+			name = Debug;
+		};
+		5A0000000000000000000020 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sproutquiz.app.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Sprout;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -224,6 +322,15 @@
 			buildConfigurations = (
 				5A0000000000000000000012 /* Debug */,
 				5A0000000000000000000013 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5A000000000000000000001D /* Build configuration list for PBXNativeTarget "SproutUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A000000000000000000001F /* Debug */,
+				5A0000000000000000000020 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
