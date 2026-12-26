@@ -8,14 +8,14 @@ enum SampleQuestions {
         guard let questions = round["questions"] as? [Any], questions.count > 1 else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        let today = Date.now.formatted(.iso8601.year().month().day())
+        let today = Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
         let everything: [String: Any] = [
             "round": [
                 "day": today,
                 "questions": [questions[0], try read("sample-number-question.json"), questions[1]],
             ],
-            "practiceTopics": try read("sample-practice-topics.json")["topics"] ?? [],
-            "practiceQuestions": try read("sample-practice.json")["questions"] ?? [],
+            "topics": try read("sample-practice-topics.json")["topics"] ?? [],
+            "practice": try read("sample-practice.json")["questions"] ?? [],
         ]
         return String(decoding: try JSONSerialization.data(withJSONObject: everything), as: UTF8.self)
     }

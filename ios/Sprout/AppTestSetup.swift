@@ -23,13 +23,13 @@ extension HomeScreenModel {
 /// Questions handed over by the app tests, in the same form as the server sends them.
 private struct AppTestQuestions: QuestionSource, Decodable {
     let round: Round
-    let practiceTopics: [String]
-    let practiceQuestions: [Question]
+    let topics: [String]
+    let practice: [Question]
 
     func roundDays(through day: Day) async throws -> [Day] { [round.day] }
     func round(for day: Day) async throws -> Round? { round }
-    func practiceTopics() async throws -> [String] { practiceTopics }
-    func practiceQuestions(topics: Set<String>) async throws -> [Question] { practiceQuestions }
+    func practiceTopics() async throws -> [String] { topics }
+    func practiceQuestions(topics: Set<String>) async throws -> [Question] { practice }
     func send(_ report: QuestionReport) async throws {}
 }
 #endif
