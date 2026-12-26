@@ -28,8 +28,10 @@ public struct ServerQuestionSource: QuestionSource {
     }
 
     public func round(for day: Day) async throws -> Round? {
-        let (data, response) = try await session.data(
-            from: server.appending(path: "v1/rounds/\(day.rawValue)"))
+        // Tells the server which question types this version can show, so it never sends one it can't.
+        let address = server.appending(path: "v1/rounds/\(day.rawValue)")
+            .appending(queryItems: [URLQueryItem(name: "types", value: Question.knownTypes.joined(separator: ","))])
+        let (data, response) = try await session.data(from: address)
         return try Self.round(from: data, response: response)
     }
 

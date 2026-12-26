@@ -142,6 +142,54 @@ test("the schedule prepares rounds even without an AI key", async () => {
   assert.equal((await get("2999-01-01")).status, 200);
 });
 
+const getTypes = (day: string, types: string) =>
+  worker.fetch(new Request(`https://sprout.test/v1/rounds/${day}?types=${types}`) as any, platform.env as any);
+
+async function saveNew(id: string, topic: string, type: string, content: unknown) {
+  await save({ id, topic });
+  await platform.env.DB.prepare("UPDATE questions SET type = ?, content = ? WHERE id = ?")
+    .bind(type, JSON.stringify(content), id)
+    .run();
+}
+
+test("older versions get five multiple-choice questions, newer ones the map and order questions", async () => {
+  await saveNew("map", "geography", "map_tap", { placeName: "Cairo", latitude: 30, longitude: 31, toleranceKm: 300 });
+  await saveNew("order", "history", "put_in_order", { items: ["A", "B", "C"] });
+  await saveTopics("history", "geography", "culture", "history", "geography");
+  await saveTopics("culture", "history", "geography");
+  await planRounds(platform.env.DB, now);
+
+  const oldApp = (await round("2026-12-31")).questions;
+  assert.equal(oldApp.length, 5);
+  assert.ok(oldApp.every((question) => question.type === "multiple_choice"));
+
+  const newApp = (await (await getTypes("2026-12-31", "multiple_choice,map_tap,put_in_order")).json()) as Round;
+  assert.equal(newApp.questions.length, 5);
+  assert.deepEqual(
+    newApp.questions.map((question) => question.type).filter((type) => type !== "multiple_choice").sort(),
+    ["map_tap", "put_in_order"],
+  );
+  // A version that knows only maps gets a stand-in for the order question.
+  const mapsOnly = (await (await getTypes("2026-12-31", "multiple_choice,map_tap")).json()) as Round;
+  assert.equal(mapsOnly.questions.length, 5);
+  assert.deepEqual(
+    mapsOnly.questions.map((question) => question.type).filter((type) => type !== "multiple_choice"),
+    ["map_tap"],
+  );
+});
+
+test("leaves out a question an older version can't show when there is no stand-in", async () => {
+  await saveNew("map", "geography", "map_tap", { placeName: "Cairo", latitude: 30, longitude: 31, toleranceKm: 300 });
+  await saveTopics("history", "culture", "history", "culture");
+  await planRounds(platform.env.DB, now);
+  assert.equal((await round("2026-12-31")).questions.length, 4);
+  assert.equal((await (await getTypes("2026-12-31", "multiple_choice,map_tap")).json() as Round).questions.length, 5);
+  // Spare questions arriving later become the stand-in.
+  await saveTopics("history", "geography");
+  await planRounds(platform.env.DB, now);
+  assert.equal((await round("2026-12-31")).questions.length, 5);
+});
+
 test("refuses days that aren't written as a date", async () => {
   assert.equal((await get("today")).status, 404);
 });

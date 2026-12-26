@@ -10,6 +10,10 @@ export interface Quiz {
   choices?: string[];
   /** For a guess-the-number question: the ends of the slider and what the number counts. */
   slider?: { min: number; max: number; unit: string };
+  /** For a tap-the-place question: the place the player is asked to tap. */
+  place?: string;
+  /** For a put-in-order question: the items in a random order. */
+  items?: string[];
 }
 
 export interface Verdict {
@@ -17,6 +21,10 @@ export interface Verdict {
   pickedIndex: number | null;
   /** For a guess-the-number question: the checker's own answer, or `null` if the article doesn't settle it. */
   pickedNumber: number | null;
+  /** For a tap-the-place question: where the checker puts the place, or `null` if the article doesn't settle it. */
+  pickedPlace: { latitude: number; longitude: number } | null;
+  /** For a put-in-order question: the item numbers (from 0) in the right order, or `null` if the article doesn't settle it. */
+  pickedOrder: number[] | null;
   clear: boolean;
   /** From 1 (dull) to 5 (you'd tell a friend). */
   interest: number;
@@ -59,7 +67,19 @@ You may also write at most one guess-the-number question, in "number_questions",
 - unit is "year" for years (use negative numbers for BC), otherwise the plural unit such as "metres", or an empty string if it counts nothing
 - min and max are the ends of the slider: a range that makes sense for the question without hinting at the answer, with the answer well inside it but not near the middle, where the slider starts
 - tolerance is how far off a guess may be and still be right: about a twentieth of the range, so that careful guessing is rewarded and one lucky slide is not
-Number questions count towards the number of questions asked for.
+You may also write at most one tap-the-place question, in "place_questions", when the article gives a place that is easy to find on a world map: a city, a country, a mountain, a river, a landmark. For it:
+- the prompt names the place, such as "Tap Cairo." or "Where is Mount Everest? Tap it."; never put coordinates in it
+- the quote is copied from the article and contains the place's name
+- latitude and longitude are in degrees, as exact as you can be for the middle of the place
+- tolerance_km is how far from the middle a tap may be and still be right: about 100 for a city, 300 for a small country, up to 1500 for a large one
+
+You may also write at most one put-in-order question, in "order_questions", when the article gives three to five events, objects or things whose order it states: dates, sizes, steps. For it:
+- the prompt says how to order, such as "Put these in order, earliest first."
+- items are short (at most 60 characters), different from each other, and listed in the right order. The app shuffles them
+- quotes has one quote for each item, in the same order, each copied from the article. Together they settle the order
+- never put the dates or numbers that give the order in the items
+
+Number, place and order questions count towards the number of questions asked for.
 
 If the article can't support the number of questions asked for, write fewer.`;
 
@@ -67,6 +87,8 @@ const CHECKER = `You check quiz questions before they are published. You are giv
 
 - picked_index: for a multiple-choice question, the choice the article shows to be right, counting from 0. Use null if no choice or more than one choice could be right, or if the article doesn't settle it. Always null for a guess-the-number question.
 - picked_number: for a guess-the-number question (it has a "slider"), the whole number the article gives as the answer, or null if the article doesn't settle it. Give the exact number, and a negative one for a year BC. Always null for a multiple-choice question.
+- picked_place: for a tap-the-place question (it has a "place"), where the middle of that place is, in degrees. Use null if the article doesn't settle which place is meant. Always null for other questions.
+- picked_order: for a put-in-order question (it has "items"), the item numbers, counting from 0, in the right order as the article shows. Use null if the article doesn't settle the order. Always null for other questions.
 - clear: false if the wording is ambiguous, relies on having seen the article, or gives the answer away, for example when the right choice looks like a word in the question.
 - interest: how much a curious adult with no background in the subject would enjoy learning the answer. Most questions deserve 2 or 3.
   5: they would tell a friend tonight. Example: which food can keep for thousands of years?
@@ -103,6 +125,39 @@ const candidatesFormat = jsonSchemaOutputFormat({
         additionalProperties: false,
       },
     },
+    place_questions: {
+      type: "array",
+      description: "At most one",
+      items: {
+        type: "object",
+        properties: {
+          quote: { type: "string" },
+          prompt: { type: "string", description: "The question, at most 150 characters" },
+          place: { type: "string", description: "At most 60 characters" },
+          latitude: { type: "number" },
+          longitude: { type: "number" },
+          tolerance_km: { type: "number" },
+          explanation: { type: "string", description: "At most 350 characters" },
+        },
+        required: ["quote", "prompt", "place", "latitude", "longitude", "tolerance_km", "explanation"],
+        additionalProperties: false,
+      },
+    },
+    order_questions: {
+      type: "array",
+      description: "At most one",
+      items: {
+        type: "object",
+        properties: {
+          quotes: { type: "array", items: { type: "string" }, description: "One for each item" },
+          prompt: { type: "string", description: "The question, at most 150 characters" },
+          items: { type: "array", items: { type: "string" }, description: "Three to five, in the right order" },
+          explanation: { type: "string", description: "At most 350 characters" },
+        },
+        required: ["quotes", "prompt", "items", "explanation"],
+        additionalProperties: false,
+      },
+    },
     number_questions: {
       type: "array",
       description: "At most one",
@@ -123,7 +178,7 @@ const candidatesFormat = jsonSchemaOutputFormat({
       },
     },
   },
-  required: ["questions", "number_questions"],
+  required: ["questions", "number_questions", "place_questions", "order_questions"],
   additionalProperties: false,
 });
 
@@ -138,6 +193,18 @@ const verdictsFormat = jsonSchemaOutputFormat({
         properties: {
           picked_index: { anyOf: [{ type: "integer" }, { type: "null" }] },
           picked_number: { anyOf: [{ type: "integer" }, { type: "null" }] },
+          picked_place: {
+            anyOf: [
+              {
+                type: "object",
+                properties: { latitude: { type: "number" }, longitude: { type: "number" } },
+                required: ["latitude", "longitude"],
+                additionalProperties: false,
+              },
+              { type: "null" },
+            ],
+          },
+          picked_order: { anyOf: [{ type: "array", items: { type: "integer" } }, { type: "null" }] },
           clear: { type: "boolean" },
           interest: { type: "integer", enum: [1, 2, 3, 4, 5] },
           in_good_taste: { type: "boolean" },
@@ -146,6 +213,8 @@ const verdictsFormat = jsonSchemaOutputFormat({
         required: [
           "picked_index",
           "picked_number",
+          "picked_place",
+          "picked_order",
           "clear",
           "interest",
           "in_good_taste",
@@ -192,7 +261,7 @@ export class Claude implements QuestionAI {
   }
 
   async write(article: Article, topic: string, count: number): Promise<Candidate[]> {
-    const { questions, number_questions } = await this.ask(
+    const { questions, number_questions, place_questions, order_questions } = await this.ask(
       WRITER,
       `${inTags(article)}\n\nTopic: ${topic}\nWrite ${count} questions.`,
       candidatesFormat,
@@ -212,14 +281,36 @@ export class Claude implements QuestionAI {
         unit: question.unit.trim(),
       },
     }));
-    const choices = questions.slice(0, count - numbers.length).map((question) => ({
+    const places = place_questions.slice(0, 1).map((question) => ({
+      prompt: question.prompt,
+      answer: question.place,
+      wrongAnswers: [],
+      explanation: question.explanation,
+      quote: question.quote,
+      place: {
+        name: question.place,
+        latitude: question.latitude,
+        longitude: question.longitude,
+        toleranceKm: question.tolerance_km,
+      },
+    }));
+    const orders = order_questions.slice(0, 1).map((question) => ({
+      prompt: question.prompt,
+      answer: question.items.join(" → "),
+      wrongAnswers: [],
+      explanation: question.explanation,
+      quote: question.quotes[0] ?? "",
+      order: { items: question.items, quotes: question.quotes },
+    }));
+    const others = [...numbers, ...places, ...orders];
+    const choices = questions.slice(0, Math.max(0, count - others.length)).map((question) => ({
       prompt: question.prompt,
       answer: question.answer,
       wrongAnswers: question.wrong_answers,
       explanation: question.explanation,
       quote: question.quote,
     }));
-    return [...choices, ...numbers];
+    return [...choices, ...others].slice(0, count);
   }
 
   async answerBlind(article: Article, quizzes: Quiz[], earlierPrompts: string[]): Promise<Verdict[]> {
@@ -233,6 +324,8 @@ export class Claude implements QuestionAI {
     return sameLength(verdicts, quizzes).map((verdict) => ({
       pickedIndex: verdict.picked_index,
       pickedNumber: verdict.picked_number,
+      pickedPlace: verdict.picked_place,
+      pickedOrder: verdict.picked_order,
       clear: verdict.clear,
       interest: verdict.interest,
       inGoodTaste: verdict.in_good_taste,
