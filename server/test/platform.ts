@@ -12,7 +12,7 @@ export async function startPlatform() {
 
   /** Goes back to what the migrations create. */
   async function reset() {
-    for (const table of ["question_reports", "practice_questions", "practice_collection", "round_questions", "questions", "articles", "generation_runs"]) {
+    for (const table of ["question_reports", "practice_questions", "practice_topics", "practice_collection", "round_questions", "questions", "articles", "generation_runs"]) {
       await env.DB.prepare(`DROP TABLE IF EXISTS ${table}`).run();
     }
     const folder = new URL("migrations/", serverFolder);

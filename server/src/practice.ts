@@ -140,18 +140,29 @@ export async function collectPracticeQuestions(db: D1Database): Promise<void> {
 
 /** The topics that have practice questions, in alphabetical order. */
 export async function practiceTopics(db: D1Database): Promise<string[]> {
-  const { results } = await db
-    .prepare("SELECT DISTINCT topic FROM practice_questions ORDER BY topic")
-    .all<{ topic: string }>();
+  const { results } = await db.prepare("SELECT topic FROM practice_topics ORDER BY topic").all<{ topic: string }>();
   return results.map((row) => row.topic);
 }
 
 type Row = { id: number; topic: string; prompt: string; content: string };
+type Span = { topic: string; first: number; last: number };
+
+/** How many question numbers a step looks at. Most of the time the first one is taken. */
+const LOOK_AT = 5;
+/** A safety stop: steps are only repeated for questions already had or taken. */
+const MOST_STEPS = 60;
+
+/** Someone walking through the questions of a topic, from a random number up, then from the start. */
+type Walker = { span: Span; from: number; wrapped: boolean };
 
 /**
  * A few random questions, from the given topics and level if there are any, otherwise from everything.
  * Questions without a level are never served for a level.
  * Questions numbered in `exclude` (the ones the player has already had) are left out.
+ *
+ * Only a few questions are read: each try jumps to a random number within a topic and takes the next
+ * question that fits. Questions already taken are left out of later tries, so none repeats, and a small
+ * topic gives all its questions.
  */
 export async function practiceQuestions(
   db: D1Database,
@@ -160,14 +171,79 @@ export async function practiceQuestions(
   exclude: number[] = [],
 ): Promise<Question[]> {
   if (topics.length === 0 && !level && exclude.length === 0) return randomQuestions(db);
+  const chosen = topics.length > 0 ? [...new Set(topics)] : await practiceTopics(db);
+  const levelIs = level ?? null;
+
+  const bounds = await db.batch<{ first: number | null; last: number | null }>(
+    chosen.map((topic) =>
+      db
+        .prepare(
+          `SELECT (SELECT min(id) FROM practice_questions WHERE topic = ?1 AND (?2 IS NULL OR level = ?2)) AS first,
+                  (SELECT max(id) FROM practice_questions WHERE topic = ?1 AND (?2 IS NULL OR level = ?2)) AS last`,
+        )
+        .bind(topic, levelIs),
+    ),
+  );
+  const spans: Span[] = chosen.flatMap((topic, i) => {
+    const { first, last } = bounds[i]!.results[0]!;
+    return first === null || last === null ? [] : [{ topic, first, last }];
+  });
+  if (spans.length === 0) return [];
+
+  const weight = (span: Span) => span.last - span.first + 1;
+  const pickSpan = () => {
+    let at = Math.random() * spans.reduce((sum, span) => sum + weight(span), 0);
+    return spans.find((span) => (at -= weight(span)) < 0) ?? spans[spans.length - 1]!;
+  };
+
+  // Left out in the program rather than the database, which would read the whole list again for each look.
+  const skip = new Set(exclude);
+  const found = new Set<number>();
+  let walkers: Walker[] = [];
+  for (let step = 0; step < MOST_STEPS && found.size < SERVED_AT_ONCE && spans.length > 0; step++) {
+    while (walkers.length < SERVED_AT_ONCE - found.size) {
+      const span = pickSpan();
+      walkers.push({ span, from: span.first + Math.floor(Math.random() * weight(span)), wrapped: false });
+    }
+    const looks = await db.batch<{ id: number }>(
+      walkers.map(({ span, from }) =>
+        db
+          .prepare(
+            `SELECT id FROM practice_questions
+             WHERE topic = ?1 AND (?2 IS NULL OR level = ?2) AND id >= ?3 ORDER BY id LIMIT ${LOOK_AT}`,
+          )
+          .bind(span.topic, levelIs, from),
+      ),
+    );
+    const next: Walker[] = [];
+    walkers.forEach((walker, i) => {
+      const ids = looks[i]!.results.map((row) => row.id);
+      const id = ids.find((id) => !skip.has(id) && !found.has(id));
+      if (id !== undefined) {
+        found.add(id);
+      } else if (ids.length === LOOK_AT) {
+        next.push({ ...walker, from: ids[LOOK_AT - 1]! + 1 });
+      } else if (!walker.wrapped) {
+        next.push({ ...walker, from: walker.span.first, wrapped: true });
+      } else {
+        // Every question of the topic that fits has been had or taken.
+        const at = spans.indexOf(walker.span);
+        if (at >= 0) spans.splice(at, 1);
+      }
+    });
+    walkers = next.filter((walker) => spans.includes(walker.span));
+  }
+  return questionsByNumber(db, [...found]);
+}
+
+async function questionsByNumber(db: D1Database, ids: number[]): Promise<Question[]> {
+  if (ids.length === 0) return [];
   const { results } = await db
     .prepare(
       `SELECT id, topic, prompt, content FROM practice_questions
-       WHERE (?1 = '[]' OR topic IN (SELECT value FROM json_each(?1))) AND (?2 IS NULL OR level = ?2)
-         AND id NOT IN (SELECT value FROM json_each(?4))
-       ORDER BY random() LIMIT ?3`,
+       WHERE id IN (SELECT value FROM json_each(?)) ORDER BY random()`,
     )
-    .bind(JSON.stringify(topics), level ?? null, SERVED_AT_ONCE, JSON.stringify(exclude))
+    .bind(JSON.stringify(ids))
     .all<Row>();
   return results.map(toQuestion);
 }
@@ -189,13 +265,5 @@ async function randomQuestions(db: D1Database): Promise<Question[]> {
   const last = (await db.prepare("SELECT max(id) AS last FROM practice_questions").first<number>("last")) ?? 0;
   const ids = new Set<number>();
   while (ids.size < Math.min(SERVED_AT_ONCE, last)) ids.add(1 + Math.floor(Math.random() * last));
-
-  const { results } = await db
-    .prepare(
-      `SELECT id, topic, prompt, content FROM practice_questions
-       WHERE id IN (SELECT value FROM json_each(?)) ORDER BY random()`,
-    )
-    .bind(JSON.stringify([...ids]))
-    .all<Row>();
-  return results.map(toQuestion);
+  return questionsByNumber(db, [...ids]);
 }

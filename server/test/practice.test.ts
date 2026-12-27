@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, afterEach, beforeEach, mock, test } from "node:test";
 import worker from "../src/index.ts";
-import { collectPracticeQuestions, practiceQuestions } from "../src/practice.ts";
+import { collectPracticeQuestions, practiceQuestions, practiceTopics } from "../src/practice.ts";
 import { serverFolder, startPlatform } from "./platform.ts";
 
 const platform = await startPlatform();
@@ -314,4 +314,122 @@ test("says so when the chosen level has no questions, and refuses unknown levels
   await saveLevel("art", "one", "easy");
   assert.equal((await fetchPath("/v1/practice?level=hard")).status, 404);
   assert.equal((await fetchPath("/v1/practice?level=impossible")).status, 400);
+});
+
+/** The database, counting the rows each call reads. */
+function counting() {
+  let rows = 0;
+  const wrap = (statement: any): any =>
+    new Proxy(statement, {
+      get(target, name) {
+        if (name === "bind") return (...values: unknown[]) => wrap(target.bind(...values));
+        if (name === "all")
+          return async () => {
+            const result = await target.all();
+            rows += result.meta.rows_read;
+            return result;
+          };
+        if (name === "first")
+          return async (column?: string) => {
+            const result = await target.all();
+            rows += result.meta.rows_read;
+            const row = result.results[0];
+            return column && row ? row[column] : (row ?? null);
+          };
+        const value = target[name];
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+  const meter: any = {
+    prepare: (sql: string) => wrap(db.prepare(sql)),
+    batch: async (statements: any[]) => {
+      const results = await db.batch(statements);
+      for (const result of results) rows += result.meta.rows_read;
+      return results;
+    },
+  };
+  return { meter, rows: () => rows };
+}
+
+async function fillLikeTheRealThing() {
+  // 5,300 questions: video games is big, theatre is small.
+  const sizes: [string, number][] = [
+    ["video games", 1100], ["film", 1000], ["history", 900], ["art", 800],
+    ["geography", 700], ["nature", 700], ["theatre", 40], ["comics", 60],
+  ];
+  const levels = ["easy", "medium", "hard"];
+  const content = JSON.stringify({ choices: ["a", "b"], answerIndex: 0 });
+  // Topics are mixed together, like questions collected in a random order.
+  const pool = sizes.flatMap(([topic, size]) => Array.from({ length: size }, () => topic));
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j]!, pool[i]!];
+  }
+  const insert = db.prepare("INSERT INTO practice_questions (topic, prompt, content, level) VALUES (?, ?, ?, ?)");
+  const rows = pool.map((topic, n) => insert.bind(topic, `q${n}`, content, levels[n % 3]));
+  for (let i = 0; i < rows.length; i += 500) await db.batch(rows.slice(i, i + 500));
+}
+
+test("reads only a few rows however many questions there are", async () => {
+  await fillLikeTheRealThing();
+  const reads = async (run: (meter: any) => Promise<unknown>) => {
+    const { meter, rows } = counting();
+    await run(meter);
+    return rows();
+  };
+  const exclude = Array.from({ length: 200 }, (_, i) => i * 20 + 1);
+  const measured = {
+    mix: await reads((m) => practiceQuestions(m)),
+    topics: await reads((m) => practiceTopics(m)),
+    topic: await reads((m) => practiceQuestions(m, ["video games"])),
+    level: await reads((m) => practiceQuestions(m, [], "hard")),
+    topicLevelExcluded: await reads((m) => practiceQuestions(m, ["video games"], "easy", exclude)),
+    everythingExcluded: await reads((m) => practiceQuestions(m, [], undefined, exclude)),
+  };
+  console.log("rows read:", JSON.stringify(measured));
+  for (const [name, rows] of Object.entries(measured)) assert.ok(rows < 400, `${name} read ${rows} rows`);
+});
+
+test("serves ten different questions, from the right topic and level", async () => {
+  await fillLikeTheRealThing();
+  for (let i = 0; i < 20; i++) {
+    const questions = await practiceQuestions(db, ["film", "art"], "medium", [1, 2, 3]);
+    assert.equal(questions.length, 10);
+    assert.equal(new Set(questions.map((q) => q.id)).size, 10);
+    assert.ok(questions.every((q) => ["film", "art"].includes(q.topic)));
+    const medium = await db
+      .prepare("SELECT count(*) AS n FROM practice_questions WHERE level = 'medium' AND id IN (SELECT value FROM json_each(?))")
+      .bind(JSON.stringify(questions.map((q) => Number(q.id.replace("practice-", "")))))
+      .first("n");
+    assert.equal(medium, 10);
+  }
+});
+
+test("gives a small topic all its questions, over several requests, without repeats", async () => {
+  await fillLikeTheRealThing();
+  const had: number[] = [];
+  for (let request = 0; request < 4; request++) {
+    const questions = await practiceQuestions(db, ["theatre"], undefined, had);
+    assert.equal(questions.length, 10);
+    for (const q of questions) {
+      const id = Number(q.id.replace("practice-", ""));
+      assert.ok(!had.includes(id));
+      had.push(id);
+    }
+  }
+  assert.equal(had.length, 40);
+  assert.deepEqual(await practiceQuestions(db, ["theatre"], undefined, had), []);
+});
+
+test("picks different questions each time", async () => {
+  await fillLikeTheRealThing();
+  const seen = new Set<string>();
+  for (let i = 0; i < 30; i++) for (const q of await practiceQuestions(db, ["video games"])) seen.add(q.id);
+  assert.ok(seen.size > 150, `only ${seen.size} different questions`);
+});
+
+test("a new topic shows up by itself", async () => {
+  await save("art", "one");
+  await save("zoology", "two");
+  assert.deepEqual(await practiceTopics(db), ["art", "zoology"]);
 });
