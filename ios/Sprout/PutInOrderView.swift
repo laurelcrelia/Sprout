@@ -60,6 +60,10 @@ struct PutInOrderView: View {
                 }
             }
 
+            if attempt.isCorrect == false {
+                rightOrder
+            }
+
             if !attempt.isChecked {
                 Button {
                     attempt.check()
@@ -75,6 +79,24 @@ struct PutInOrderView: View {
         .sensoryFeedback(trigger: attempt.isCorrect) { _, isCorrect in
             isCorrect.map { $0 ? .success : .error }
         }
+    }
+
+    /// The right order as a numbered list, shown here so the bar below stays short.
+    private var rightOrder: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("The right order:")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(Array(attempt.question.items.enumerated()), id: \.element) { index, item in
+                Text("\(index + 1). \(item)")
+                    .font(.subheadline)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityLabel("\(index + 1). \(item)")
+            }
+        }
+        .padding(.top, 4)
+        .accessibilityElement(children: .contain)
     }
 
     /// Green or red once checked, as in multiple choice.

@@ -20,6 +20,10 @@ struct QuestionPage: View {
         return StoryView(question: question, onReport: onReport)
     }
 
+    private var isPutInOrder: Bool {
+        if case .putInOrder = question.kind { true } else { false }
+    }
+
     var body: some View {
         // After an answer, the page only moves if the bar would cover the marked answers.
         // The story starts below them and the player scrolls to read it.
@@ -34,7 +38,8 @@ struct QuestionPage: View {
                                   systemImage: result ? "checkmark.circle.fill" : "xmark.circle.fill")
                                 .font(.headline)
                                 .foregroundStyle(result ? Mode.dailyColor : Color.red)
-                            if !result || question.isRightWhenClose {
+                            // Put-in-order lists the right order above, so the bar stays short.
+                            if (!result || question.isRightWhenClose) && !isPutInOrder {
                                 Text("The answer: \(question.answer)")
                                     .font(.subheadline)
                             }
