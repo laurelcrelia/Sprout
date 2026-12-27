@@ -134,7 +134,7 @@ private struct PracticeChoiceList: View {
                         Button {
                             model.toggle(topic)
                         } label: {
-                            row(topic.capitalized, isChosen: model.chosenTopics.contains(topic))
+                            row(topic.topicName, isChosen: model.chosenTopics.contains(topic))
                         }
                     }
                 }

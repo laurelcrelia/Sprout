@@ -13,7 +13,7 @@ struct QuestionView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    Label(question.topic.capitalized, systemImage: "leaf.fill")
+                    Label(question.topic.topicName, systemImage: "leaf.fill")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Mode.dailyColor)
                     Text(question.prompt)

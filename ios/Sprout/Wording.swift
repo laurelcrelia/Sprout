@@ -49,3 +49,15 @@ extension RoundRecord {
         }
     }
 }
+
+extension String {
+    /// A topic as the player reads it: "anime and manga" becomes "Anime and Manga".
+    var topicName: String {
+        let small: Set<String> = ["and", "of", "the"]
+        return split(separator: " ").enumerated()
+            .map { index, word in
+                index > 0 && small.contains(word.lowercased()) ? word.lowercased() : word.capitalized
+            }
+            .joined(separator: " ")
+    }
+}
