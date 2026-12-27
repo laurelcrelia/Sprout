@@ -21,8 +21,11 @@ export interface Verdict {
   pickedIndex: number | null;
   /** For a guess-the-number question: the checker's own answer, or `null` if the article doesn't settle it. */
   pickedNumber: number | null;
-  /** For a tap-the-place question: where the checker puts the place, or `null` if the article doesn't settle it. */
-  pickedPlace: { latitude: number; longitude: number } | null;
+  /**
+   * For a tap-the-place question: where the checker puts the middle of the place and how far it reaches from there,
+   * or `null` if the article doesn't settle it.
+   */
+  pickedPlace: { latitude: number; longitude: number; reachKm: number } | null;
   /** For a put-in-order question: the item numbers (from 0) in the right order, or `null` if the article doesn't settle it. */
   pickedOrder: number[] | null;
   clear: boolean;
@@ -72,7 +75,7 @@ You may also write at most one tap-the-place question, in "place_questions", whe
 - the prompt names the place, such as "Tap Cairo." or "Where is Mount Everest? Tap it."; never put coordinates in it
 - the quote is copied from the article and contains the place's name
 - latitude and longitude are in degrees, as exact as you can be for the middle of the place
-- tolerance_km is how far from the middle a tap may be and still be right: about 100 for a city, 300 for a small country, up to 1500 for a large one
+- tolerance_km is how far from the middle a tap may be and still be right. A tap anywhere in the place must be right, so it reaches the farthest part: about 100 for a city, 200 for a small country such as Belgium, 600 for a long one such as Finland, up to 2500 for a huge one
 
 You may also write at most one put-in-order question, in "order_questions", when the article gives three to five events, objects or things whose order it states: dates, sizes, steps. For it:
 - the prompt says how to order, such as "Put these in order, earliest first."
@@ -88,7 +91,7 @@ const CHECKER = `You check quiz questions before they are published. You are giv
 
 - picked_index: for a multiple-choice question, the choice the article shows to be right, counting from 0. Use null if no choice or more than one choice could be right, or if the article doesn't settle it. Always null for a guess-the-number question.
 - picked_number: for a guess-the-number question (it has a "slider"), the whole number the article gives as the answer, or null if the article doesn't settle it. Give the exact number, and a negative one for a year BC. Always null for a multiple-choice question.
-- picked_place: for a tap-the-place question (it has a "place"), where the middle of that place is, in degrees. Use null if the article doesn't settle which place is meant. Always null for other questions.
+- picked_place: for a tap-the-place question (it has a "place"), where the middle of that place is, in degrees, and reach_km, how far the farthest part of its mainland is from that middle. Use null if the article doesn't settle which place is meant. Always null for other questions.
 - picked_order: for a put-in-order question (it has "items"), the item numbers, counting from 0, in the right order as the article shows. Use null if the article doesn't settle the order. Always null for other questions.
 - clear: false if the wording is ambiguous, relies on having seen the article, points to something it doesn't name (such as "this period", "this city" or "the war", where only the article says which), or gives the answer away, for example when the right choice looks like a word in the question.
 - interest: how much a curious adult with no background in the subject would enjoy learning the answer. Most questions deserve 2 or 3.
@@ -198,8 +201,12 @@ const verdictsFormat = jsonSchemaOutputFormat({
             anyOf: [
               {
                 type: "object",
-                properties: { latitude: { type: "number" }, longitude: { type: "number" } },
-                required: ["latitude", "longitude"],
+                properties: {
+                  latitude: { type: "number" },
+                  longitude: { type: "number" },
+                  reach_km: { type: "number" },
+                },
+                required: ["latitude", "longitude", "reach_km"],
                 additionalProperties: false,
               },
               { type: "null" },
@@ -325,7 +332,11 @@ export class Claude implements QuestionAI {
     return sameLength(verdicts, quizzes).map((verdict) => ({
       pickedIndex: verdict.picked_index,
       pickedNumber: verdict.picked_number,
-      pickedPlace: verdict.picked_place,
+      pickedPlace: verdict.picked_place && {
+        latitude: verdict.picked_place.latitude,
+        longitude: verdict.picked_place.longitude,
+        reachKm: verdict.picked_place.reach_km,
+      },
       pickedOrder: verdict.picked_order,
       clear: verdict.clear,
       interest: verdict.interest,

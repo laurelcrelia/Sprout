@@ -46,6 +46,15 @@ export function distanceKm(a: Point, b: Point): number {
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+/** The farthest a tap may ever be from the middle of a place. */
+const MAX_TOLERANCE_KM = 2500;
+
+/** Makes sure that a tap anywhere in the place is right, however far the checker says it reaches. */
+export function reaching(place: PlaceAnswer, reachKm: number): PlaceAnswer {
+  if (!Number.isFinite(reachKm)) return place;
+  return { ...place, toleranceKm: Math.min(Math.max(place.toleranceKm, Math.ceil(reachKm)), MAX_TOLERANCE_KM) };
+}
+
 /** What the app is sent for a tap-the-place question. */
 export function placeContent({ name, latitude, longitude, toleranceKm }: PlaceAnswer) {
   return { placeName: name, latitude, longitude, toleranceKm };
@@ -145,7 +154,7 @@ function placeProblem(candidate: Candidate, place: PlaceAnswer): string | null {
   if (normalize(name) === "" || name.length > 60) return "has a bad place name";
   if (![latitude, longitude, toleranceKm].every(Number.isFinite)) return "needs numbers for the place";
   if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return "has a place that is not on Earth";
-  if (toleranceKm < 10 || toleranceKm > 2500) return "has a bad tolerance";
+  if (toleranceKm < 10 || toleranceKm > MAX_TOLERANCE_KM) return "has a bad tolerance";
   if (candidate.prompt.trim() === "" || candidate.prompt.length > 200) return "has a bad length";
   if (candidate.explanation.length < 40 || candidate.explanation.length > 600) {
     return "has an explanation of a bad length";
