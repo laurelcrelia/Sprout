@@ -19,7 +19,7 @@ struct TopicsSection: View {
                 HStack(spacing: 12) {
                     TopicRing(entry: entry)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(entry.topic.capitalized)
+                        Text(entry.topic.topicName)
                             .font(.headline)
                         Text("\(entry.answered) answered, \(entry.correct) right")
                             .font(.subheadline)

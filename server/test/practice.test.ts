@@ -8,7 +8,11 @@ import { serverFolder, startPlatform } from "./platform.ts";
 const platform = await startPlatform();
 const db = platform.env.DB;
 after(() => platform.dispose());
-beforeEach(() => platform.reset());
+beforeEach(async () => {
+  await platform.reset();
+  // Collecting has a token already, unless a test says otherwise.
+  await db.prepare("INSERT INTO practice_collection (id, token) VALUES (1, 'token')").run();
+});
 afterEach(() => mock.restoreAll());
 
 const get = () =>
@@ -22,8 +26,20 @@ const islands = {
   incorrect_answers: ["Hokkaido", "Shikoku", "Kyushu"],
 };
 function triviaAnswers(results: object[], response_code = 0) {
-  return mock.method(globalThis, "fetch", async () => Response.json({ response_code, results }));
+  return mock.method(globalThis, "fetch", async (url: string) =>
+    String(url).includes("api_token.php")
+      ? Response.json({ response_code: 0, token: "new-token" })
+      : Response.json({ response_code, results }),
+  );
 }
+const collection = () =>
+  db
+    .prepare("SELECT token, amount, finished_at AS finishedAt FROM practice_collection")
+    .first<{ token: string | null; amount: number; finishedAt: string | null }>();
+const savedTopics = async () =>
+  (await db.prepare("SELECT topic FROM practice_questions ORDER BY topic").all<{ topic: string }>()).results.map(
+    (row) => row.topic,
+  );
 
 test("serves practice questions in the shape the app expects", async () => {
   // The app's own tests decode this same file, so the two sides can't drift apart.
@@ -70,7 +86,7 @@ test("collects true or false questions, True first, with a prompt that says so",
     { ...statement, question: "Another", correct_answer: "True", incorrect_answers: ["False"] },
   ]);
   await collectPracticeQuestions(db);
-  assert.ok(!String(fetched.mock.calls[0]!.arguments[0]).includes("type="));
+  assert.equal(fetched.mock.callCount(), 1);
   const questions = await practiceQuestions(db, ["history"]);
   const byPrompt = new Map(questions.map((q) => [q.prompt, q]));
   assert.deepEqual(byPrompt.get("True or false: Rome was founded in 753 BC.")!.content, {
@@ -84,20 +100,6 @@ test("collects true or false questions, True first, with a prompt that says so",
   assert.equal(byPrompt.get("True or false: Another")!.source.title, "Open Trivia Database");
 });
 
-test("asks only for the kind that is still short, and keeps only that kind", async () => {
-  await fill("t", 500, "art", '{"choices":["True","False"],"answerIndex":0}');
-  const fetched = triviaAnswers([statement, islands]);
-  await collectPracticeQuestions(db);
-  assert.ok(String(fetched.mock.calls[0]!.arguments[0]).includes("type=multiple"));
-  assert.equal(await count(), 501);
-
-  await fill("m", 1500, "film", '{"choices":["a","b","c","d"],"answerIndex":0}');
-  await db.prepare("DELETE FROM practice_questions WHERE topic = 'art'").run();
-  fetched.mock.resetCalls();
-  await collectPracticeQuestions(db);
-  assert.ok(String(fetched.mock.calls[0]!.arguments[0]).includes("type=boolean"));
-});
-
 test("saves a question only once", async () => {
   triviaAnswers([islands]);
   await collectPracticeQuestions(db);
@@ -105,26 +107,76 @@ test("saves a question only once", async () => {
   assert.equal(await count(), 1);
 });
 
-test("leaves out other categories and questions with a repeated choice", async () => {
+test("leaves out unknown categories, with a line in the log, and questions with a repeated choice", async () => {
+  const log = mock.method(console, "log", () => {});
   triviaAnswers([
-    { ...islands, category: "Entertainment%3A%20Video%20Games" },
+    { ...islands, category: "Entertainment%3A%20Unheard%20Of" },
     { ...islands, incorrect_answers: ["Honshu", "Shikoku", "Kyushu"] },
   ]);
   await collectPracticeQuestions(db);
   assert.equal(await count(), 0);
+  assert.match(String(log.mock.calls[0]!.arguments[0]), /Entertainment: Unheard Of/);
 });
 
-test("stops asking for more once there are enough", async () => {
-  await db
-    .prepare(
-      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1500)
-       INSERT INTO practice_questions (topic, prompt, content, level) SELECT 'art', i, '{}', 'easy' FROM n`,
-    )
-    .run();
-  await fill("t", 500, "art", '{"choices":["True","False"],"answerIndex":0}');
+test("collects the topics that were skipped before", async () => {
+  triviaAnswers([
+    { ...islands, category: "Entertainment%3A%20Japanese%20Anime%20%26%20Manga" },
+    { ...islands, question: "Two", category: "Science%3A%20Computers" },
+    { ...islands, question: "Three", category: "Entertainment%3A%20Video%20Games" },
+  ]);
+  await collectPracticeQuestions(db);
+  assert.deepEqual(await savedTopics(), ["anime and manga", "computers", "video games"]);
+});
+
+test("asks for a session token first, then collects with it", async () => {
+  await db.prepare("DELETE FROM practice_collection").run();
   const fetched = triviaAnswers([islands]);
   await collectPracticeQuestions(db);
-  assert.equal(fetched.mock.callCount(), 0);
+  assert.equal(fetched.mock.callCount(), 1);
+  assert.equal(await count(), 0);
+  await collectPracticeQuestions(db);
+  assert.equal(fetched.mock.callCount(), 2);
+  assert.match(String(fetched.mock.calls[1]!.arguments[0]), /amount=50&token=new-token/);
+  assert.equal(await count(), 1);
+});
+
+test("asks for fewer when fewer are left than asked for", async () => {
+  triviaAnswers([], 1);
+  await collectPracticeQuestions(db);
+  assert.equal((await collection())!.amount, 25);
+  await db.prepare("UPDATE practice_collection SET amount = 1").run();
+  await collectPracticeQuestions(db);
+  assert.equal((await collection())!.amount, 1);
+});
+
+test("gets a new token when the old one has expired", async () => {
+  triviaAnswers([], 3);
+  await collectPracticeQuestions(db);
+  assert.equal((await collection())!.token, null);
+  mock.restoreAll();
+  triviaAnswers([]);
+  await collectPracticeQuestions(db);
+  assert.equal((await collection())!.token, "new-token");
+});
+
+test("stops when the database has sent everything, and looks again after a week", async () => {
+  const fetched = triviaAnswers([], 4);
+  await collectPracticeQuestions(db);
+  assert.ok((await collection())!.finishedAt);
+  await collectPracticeQuestions(db);
+  assert.equal(fetched.mock.callCount(), 1);
+
+  await db.prepare("UPDATE practice_collection SET finished_at = datetime('now', '-8 days')").run();
+  await collectPracticeQuestions(db);
+  assert.equal(fetched.mock.callCount(), 2);
+  assert.match(String(fetched.mock.calls[1]!.arguments[0]), /api_token\.php/);
+  const after = (await collection())!;
+  assert.equal(after.token, "new-token");
+  assert.equal(after.finishedAt, null);
+});
+
+test("serves a random mix, however many questions there are", async () => {
+  await fill("m", 5000, "art", '{"choices":["a","b"],"answerIndex":0}');
   const ids = (await practiceQuestions(db)).map((question) => question.id);
   assert.equal(new Set(ids).size, 10);
   // In number order, the oldest questions would always come first. By chance: once in 3.6 million.
@@ -241,18 +293,6 @@ test("adds the level to a question saved before levels, and keeps one it has", a
   triviaAnswers([{ ...islands, difficulty: "hard" }]);
   await collectPracticeQuestions(db);
   assert.equal(await levelOfOnlyQuestion(), "easy");
-});
-
-test("keeps collecting while the saved questions have no level", async () => {
-  await db
-    .prepare(
-      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1500)
-       INSERT INTO practice_questions (topic, prompt, content) SELECT 'art', i, '{}' FROM n`,
-    )
-    .run();
-  const fetched = triviaAnswers([islands]);
-  await collectPracticeQuestions(db);
-  assert.equal(fetched.mock.callCount(), 1);
 });
 
 test("serves only the chosen level, together with the chosen topics", async () => {

@@ -7,22 +7,33 @@ const topics = new Map([
   ["Entertainment: Film", "film"],
   ["Entertainment: Music", "music"],
   ["Entertainment: Musicals & Theatres", "theatre"],
+  ["Entertainment: Television", "television"],
+  ["Entertainment: Video Games", "video games"],
+  ["Entertainment: Board Games", "board games"],
   ["Science & Nature", "nature"],
+  ["Science: Computers", "computers"],
+  ["Science: Mathematics", "mathematics"],
   ["Mythology", "mythology"],
   ["Sports", "sports"],
   ["Geography", "geography"],
   ["History", "history"],
   ["Politics", "politics"],
   ["Art", "art"],
+  ["Celebrities", "celebrities"],
   ["Animals", "animals"],
+  ["Vehicles", "vehicles"],
+  ["Entertainment: Comics", "comics"],
+  ["Science: Gadgets", "gadgets"],
+  ["Entertainment: Japanese Anime & Manga", "anime and manga"],
+  ["Entertainment: Cartoon & Animations", "cartoons"],
 ]);
 
-/** Plenty for practice with a level, and reached within a few days of hourly requests. */
-const ENOUGH = 1_500;
-/** Fewer, so multiple choice stays the most common: true or false is easier to guess. */
-const ENOUGH_TRUE_FALSE = 500;
 export const LEVELS = ["easy", "medium", "hard"];
 const SERVED_AT_ONCE = 10;
+const BIGGEST_REQUEST = 50;
+/** Once everything is collected, the database is asked for new questions this often. */
+const LOOK_AGAIN_AFTER = "-7 days";
+const api = "https://opentdb.com";
 const source = { title: "Open Trivia Database", url: "https://opentdb.com" };
 
 interface TriviaResponse {
@@ -38,53 +49,92 @@ interface TriviaResponse {
   }[];
 }
 
-/** Saves up to 50 more questions. Makes one request, because more than one in 5 seconds is refused. */
-export async function collectPracticeQuestions(db: D1Database): Promise<void> {
-  // Questions saved before levels existed don't count: they are collected again, with their level.
-  // True or false questions are the ones whose first choice is "True". Older apps play them as multiple choice.
-  const counts = await db
-    .prepare(
-      `SELECT count(*) AS total,
-              coalesce(sum(json_extract(content, '$.choices[0]') = 'True'), 0) AS trueFalse
-       FROM practice_questions WHERE level IS NOT NULL`,
-    )
-    .first<{ total: number; trueFalse: number }>();
-  const wantTrueFalse = counts!.trueFalse < ENOUGH_TRUE_FALSE;
-  const wantMultiple = counts!.total - counts!.trueFalse < ENOUGH;
-  if (!wantTrueFalse && !wantMultiple) return;
-
-  // Without a type, Open Trivia Database sends both kinds in one request.
-  const type = wantTrueFalse && wantMultiple ? "" : wantTrueFalse ? "&type=boolean" : "&type=multiple";
-  const response = await fetch(`https://opentdb.com/api.php?amount=50${type}&encode=url3986`, {
-    headers: { "User-Agent": "SproutQuiz/0.1" },
-  });
+async function ask<T>(path: string): Promise<T> {
+  const response = await fetch(`${api}/${path}`, { headers: { "User-Agent": "SproutQuiz/0.1" } });
   if (!response.ok) throw new Error(`Open Trivia Database answered ${response.status}`);
-  const { response_code, results }: TriviaResponse = await response.json();
+  return response.json();
+}
+
+/**
+ * Makes one request to Open Trivia Database, because more than one in 5 seconds is refused.
+ * With a session token the database sends every question once, so all of them are saved within days.
+ * Once it has sent everything, it is asked again only after a week.
+ */
+export async function collectPracticeQuestions(db: D1Database): Promise<void> {
+  await db.prepare("INSERT OR IGNORE INTO practice_collection (id) VALUES (1)").run();
+  const state = (await db
+    .prepare(
+      `SELECT token, amount, finished_at IS NOT NULL AS finished,
+              coalesce(finished_at <= datetime('now', ?), 0) AS lookAgain
+       FROM practice_collection`,
+    )
+    .bind(LOOK_AGAIN_AFTER)
+    .first<{ token: string | null; amount: number; finished: number; lookAgain: number }>())!;
+  if (state.finished && !state.lookAgain) return;
+
+  if (!state.token || state.finished) {
+    // Questions the database sent before are sent again under a new token. Saving them again is harmless.
+    const { response_code, token } = await ask<{ response_code: number; token?: string }>(
+      "api_token.php?command=request",
+    );
+    if (response_code !== 0 || !token) {
+      throw new Error(`Open Trivia Database gave no token, code ${response_code}`);
+    }
+    await db
+      .prepare("UPDATE practice_collection SET token = ?, amount = ?, finished_at = NULL")
+      .bind(token, BIGGEST_REQUEST)
+      .run();
+    return;
+  }
+
+  const { response_code, results }: TriviaResponse = await ask(
+    `api.php?amount=${state.amount}&token=${encodeURIComponent(state.token)}&encode=url3986`,
+  );
+  if (response_code === 4) {
+    // The token has had everything.
+    await db.prepare("UPDATE practice_collection SET finished_at = datetime('now')").run();
+    return;
+  }
+  if (response_code === 3) {
+    // The token is gone, because it wasn't used for 6 hours. A new one comes next time.
+    await db.prepare("UPDATE practice_collection SET token = NULL").run();
+    return;
+  }
+  if (response_code === 1) {
+    // Fewer are left than asked for, and then it sends none. Ask for fewer next time.
+    await db.prepare("UPDATE practice_collection SET amount = max(1, amount / 2)").run();
+    return;
+  }
   if (response_code !== 0) throw new Error(`Open Trivia Database answered with code ${response_code}`);
 
   const insert = db.prepare(
     `INSERT INTO practice_questions (topic, prompt, content, level) VALUES (?, ?, ?, ?)
      ON CONFLICT (prompt) DO UPDATE SET level = excluded.level WHERE practice_questions.level IS NULL`,
   );
+  const unknown = new Set<string>();
   const inserts = results.flatMap((result) => {
-    const topic = topics.get(decodeURIComponent(result.category));
+    const category = decodeURIComponent(result.category);
+    const topic = topics.get(category);
+    if (!topic) {
+      unknown.add(category);
+      return [];
+    }
     const answer = decodeURIComponent(result.correct_answer).trim();
     const text = decodeURIComponent(result.question).trim();
-    if (!topic) return [];
     const level = LEVELS.includes(result.difficulty ?? "") ? result.difficulty : null;
     if (result.type === "boolean") {
-      if (!wantTrueFalse || (answer !== "True" && answer !== "False")) return [];
+      if (answer !== "True" && answer !== "False") return [];
       // True always comes first. The prompt says up front that it is a statement to judge.
       const content = { choices: ["True", "False"], answerIndex: answer === "True" ? 0 : 1 };
       return [insert.bind(topic, `True or false: ${text}`, JSON.stringify(content), level)];
     }
-    if (!wantMultiple) return [];
     const choices = result.incorrect_answers.map((choice) => decodeURIComponent(choice).trim());
     if (new Set([answer, ...choices]).size !== choices.length + 1) return [];
     const answerIndex = Math.floor(Math.random() * (choices.length + 1));
     choices.splice(answerIndex, 0, answer);
     return [insert.bind(topic, text, JSON.stringify({ choices, answerIndex }), level)];
   });
+  for (const category of unknown) console.log(`Practice: skipped unknown category "${category}"`);
   if (inserts.length > 0) await db.batch(inserts);
 }
 
