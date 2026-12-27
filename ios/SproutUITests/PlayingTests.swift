@@ -69,7 +69,7 @@ final class PlayingTests: XCTestCase {
         tap(app.buttons["Easy"])
         tap(app.buttons["Geography"])
         try check(app, "Topics")
-        tap(app.buttons["Start practising"])
+        tap(app.buttons["Practise 1 topic"])
         tap(app.buttons["Honshu"])
         expect(app.navigationBars["1 of 1 right"])
         try check(app, "Practice")

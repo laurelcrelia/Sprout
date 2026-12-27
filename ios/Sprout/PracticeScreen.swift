@@ -1,4 +1,5 @@
 import Content
+import PlayerProgress
 import QuizRules
 import SwiftUI
 
@@ -139,16 +140,24 @@ private struct PracticeChoiceList: View {
                     }
                 }
             }
-            Section {
-                Button("Start practising") {
-                    Task { await model.startPractising() }
-                }
-                .frame(maxWidth: .infinity)
-                .bold()
-            } footer: {
+            Section {} footer: {
                 // Said once, here, so the questions themselves have more room.
                 Text(Mode.practiceNote)
             }
+        }
+        // Always in view, so the list never has to be scrolled past.
+        .safeAreaInset(edge: .bottom) {
+            Button {
+                Task { await model.startPractising() }
+            } label: {
+                Text(PracticeChoice.startLabel(topicCount: model.chosenTopics.count))
+                    .bold()
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .padding()
+            .background(.bar)
         }
     }
 
