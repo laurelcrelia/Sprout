@@ -127,8 +127,11 @@ final class RoundScreenModel {
     /// Taken from the round just played, so the result shows even if saving failed.
     private func finishedRecord(of play: RoundPlay) -> RoundRecord {
         var record = newRecord(for: play.round)
-        for (id, isCorrect) in play.results {
-            record.add(questionID: id, isCorrect: isCorrect)
+        // In the order of the questions, so the marks match them.
+        for question in play.round.questions {
+            if let isCorrect = play.results[question.id] {
+                record.add(questionID: question.id, isCorrect: isCorrect)
+            }
         }
         return record
     }

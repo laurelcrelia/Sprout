@@ -52,6 +52,8 @@ final class PlayingTests: XCTestCase {
         expect(app.staticTexts["That's right!"])
         tap(app.buttons["See your result"])
         expect(text(containing: "1 of 4 right", in: app))
+        expect(app.staticTexts["Every round teaches you something new."])
+        expect(app.images["Question 4: right"])
         try check(app, "Result")
 
         // The start screen remembers it.

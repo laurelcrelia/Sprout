@@ -35,4 +35,17 @@ extension Day {
 
 extension RoundRecord {
     var score: String { "\(correctCount) of \(questionCount) right" }
+
+    var isPerfect: Bool { questionCount > 0 && correctCount == questionCount }
+
+    /// Friendly, and never makes a low score feel bad.
+    var message: String {
+        if isPerfect { return "Perfect round!" }
+        guard questionCount > 0 else { return "Well played!" }
+        switch Double(correctCount) / Double(questionCount) {
+        case ..<0.4: return "Every round teaches you something new."
+        case ..<0.8: return "Nice work, you're growing!"
+        default: return "So close to perfect, great job!"
+        }
+    }
 }
