@@ -1,10 +1,11 @@
 import Content
 
-/// Practice without an end. The current question stays until the player moves on.
+/// Practice without an end, until the questions run out. The current question stays until the player moves on.
+/// A question the player has had never comes again, unless they start over with a new `PracticePlay`.
 public struct PracticePlay: Equatable, Sendable {
     private var questions: [Question] = []
-    private var seen: Set<String> = []
-    private var lastID: String?
+    /// Questions the player has had, so that they never come again.
+    private var had: Set<String> = []
     /// Whether the current question was answered right. `nil` until it is answered.
     public private(set) var currentResult: Bool?
     public private(set) var answeredCount = 0
@@ -18,15 +19,23 @@ public struct PracticePlay: Equatable, Sendable {
     /// True a little early, so that more questions can arrive while the player answers.
     public var needsMore: Bool { questions.count < 3 }
 
-    /// Leaves out questions the player has already seen, unless there is nothing else.
-    public mutating func add(_ more: [Question]) {
-        let new = more.filter { !seen.contains($0.id) }
+    /// What to ask the server to leave out: the questions had, and the ones already waiting.
+    public var excludedIDs: Set<String> { had.union(questions.map(\.id)) }
+
+    /// Leaves out questions already had or waiting. Returns how many were new.
+    @discardableResult
+    public mutating func add(_ more: [Question]) -> Int {
+        var known = excludedIDs
+        let new = more.filter { known.insert($0.id).inserted }
         questions += new
-        seen.formUnion(new.map(\.id))
-        guard questions.isEmpty else { return }
-        questions = more
-        // Not the same question twice in a row, as long as there is another one.
-        if let first = questions.first, first.id == lastID { questions.append(questions.removeFirst()) }
+        return new.count
+    }
+
+    /// Starts on a new choice of topics or level. What the player has had stays had, and so does the score.
+    public mutating func changeChoice() {
+        if current != nil { had.insert(questions[0].id) }
+        questions = []
+        currentResult = nil
     }
 
     /// Only the first answer counts.
@@ -40,7 +49,7 @@ public struct PracticePlay: Equatable, Sendable {
     /// Does nothing until the current question is answered.
     public mutating func moveOn() {
         guard currentResult != nil else { return }
-        lastID = questions.removeFirst().id
+        had.insert(questions.removeFirst().id)
         currentResult = nil
     }
 }

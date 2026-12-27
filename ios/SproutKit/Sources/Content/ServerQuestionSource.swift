@@ -40,7 +40,9 @@ public struct ServerQuestionSource: QuestionSource {
         return try Self.practiceTopics(from: data, response: response)
     }
 
-    public func practiceQuestions(topics: Set<String>, level: PracticeLevel) async throws -> [Question] {
+    public func practiceQuestions(
+        topics: Set<String>, level: PracticeLevel, excluding: Set<String>
+    ) async throws -> [Question] {
         var address = server.appending(path: "v1/practice")
         if !topics.isEmpty {
             address = address.appending(queryItems: [
@@ -49,6 +51,13 @@ public struct ServerQuestionSource: QuestionSource {
         }
         if let name = level.serverName {
             address = address.appending(queryItems: [URLQueryItem(name: "level", value: name)])
+        }
+        // Only Sprout's own practice questions have a number on the server. Others are left out.
+        let practiceIDs = excluding.filter { $0.hasPrefix("practice-") }
+        if !practiceIDs.isEmpty {
+            address = address.appending(queryItems: [
+                URLQueryItem(name: "exclude", value: practiceIDs.sorted().joined(separator: ","))
+            ])
         }
         let (data, response) = try await session.data(from: address)
         return try Self.practiceQuestions(from: data, response: response)

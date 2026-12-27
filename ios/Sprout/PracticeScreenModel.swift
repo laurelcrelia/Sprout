@@ -18,8 +18,10 @@ final class PracticeScreenModel {
     private(set) var chosenLevel: PracticeLevel = .mix
     /// True when nothing at all matches the choice.
     private(set) var noMatches = false
-    /// How many questions match the choice, when there are only a few. They come back more than once.
+    /// How many questions match the choice, when there are only a few.
     private(set) var fewMatches: Int?
+    /// True once there are no questions left that the player hasn't had for this choice.
+    private(set) var hadEverything = false
     private var isLoading = false
     private static let batchSize = 10
     /// Goes up when the topics change, so that questions asked for earlier are ignored.
@@ -77,33 +79,49 @@ final class PracticeScreenModel {
         await loadIfNeeded()
     }
 
+    /// Back to choosing. Questions the player has had stay had, until they start over.
     func changeChoice() {
+        play.changeChoice()
+        resetLoading()
+        isChoosing = true
+    }
+
+    /// Practises the same choice again, with every question possible again and a fresh score.
+    func startOver() async {
         play = PracticePlay()
+        resetLoading()
+        await loadIfNeeded()
+    }
+
+    private func resetLoading() {
         loadNumber += 1
         isLoading = false
         couldNotLoad = false
         noMatches = false
         fewMatches = nil
-        isChoosing = true
+        hadEverything = false
     }
 
     func loadIfNeeded() async {
-        guard !isChoosing, play.needsMore, !isLoading else { return }
+        guard !isChoosing, play.needsMore, !hadEverything, !isLoading else { return }
         isLoading = true
         couldNotLoad = false
         let number = loadNumber
+        let had = play.excludedIDs
         do {
-            var questions = try await source.practiceQuestions(topics: chosenTopics, level: chosenLevel)
+            var questions = try await source.practiceQuestions(
+                topics: chosenTopics, level: chosenLevel, excluding: had)
             guard number == loadNumber else { return }
-            let earlier = await questionsFromEarlierRounds()
+            let earlier = await questionsFromEarlierRounds(excluding: had)
             guard number == loadNumber else { return }
             questions = (questions + earlier).shuffled()
-            if play.current == nil {
+            if had.isEmpty {
                 noMatches = questions.isEmpty
                 let isNarrowed = chosenLevel != .mix || !chosenTopics.isEmpty
                 fewMatches = isNarrowed && (1..<Self.batchSize).contains(questions.count) ? questions.count : nil
             }
-            play.add(questions)
+            // Nothing new means nothing left: the server leaves out what the player has had.
+            if play.add(questions) == 0 { hadEverything = true }
         } catch {
             guard number == loadNumber else { return }
             couldNotLoad = true
@@ -113,18 +131,22 @@ final class PracticeScreenModel {
 
     /// A few map, put-in-order and guess-the-number questions from one finished round.
     /// Nothing when there are none, or when the round can't be fetched.
-    private func questionsFromEarlierRounds() async -> [Question] {
+    /// Only ones the player hasn't had. Tries the finished days in turn until one has some left.
+    private func questionsFromEarlierRounds(excluding had: Set<String>) async -> [Question] {
         guard chosenLevel == .mix else { return [] }
         let records = (try? progress.records()) ?? []
-        guard let day = EarlierRoundQuestions.finishedDays(in: records).randomElement() else { return [] }
-        if earlierRounds[day] == nil {
-            // A stand-in for a round that isn't ready would be another day's, which may not be finished.
-            guard let round = try? await source.round(for: day), round.day == day else { return [] }
-            earlierRounds[day] = round
+        for day in EarlierRoundQuestions.finishedDays(in: records).shuffled() {
+            if earlierRounds[day] == nil {
+                // A stand-in for a round that isn't ready would be another day's, which may not be finished.
+                guard let round = try? await source.round(for: day), round.day == day else { continue }
+                earlierRounds[day] = round
+            }
+            let found = EarlierRoundQuestions.practiceQuestions(
+                from: earlierRounds[day]!, topics: chosenTopics, level: chosenLevel
+            ).filter { !had.contains($0.id) }
+            if !found.isEmpty { return Array(found.shuffled().prefix(Self.fromEarlierRounds)) }
         }
-        let found = EarlierRoundQuestions.practiceQuestions(
-            from: earlierRounds[day]!, topics: chosenTopics, level: chosenLevel)
-        return Array(found.shuffled().prefix(Self.fromEarlierRounds))
+        return []
     }
 
     func answer(correctly isCorrect: Bool) {

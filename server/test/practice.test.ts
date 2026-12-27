@@ -184,6 +184,28 @@ test("without topics, still serves a mix of everything", async () => {
   assert.equal((await practiceQuestions(db)).length, 2);
 });
 
+test("leaves out the questions the player has already had", async () => {
+  await save("art", "one");
+  await save("art", "two");
+  await save("art", "three");
+  const all = (await practiceQuestions(db, ["art"])).map((q) => q.id);
+  assert.equal(all.length, 3);
+  const [had, ...rest] = all;
+  const body = (await (
+    await fetchPath(`/v1/practice?topics=art&exclude=${had},practice-x,nonsense`)
+  ).json()) as { questions: { id: string }[] };
+  assert.deepEqual(body.questions.map((q) => q.id).sort(), rest.sort());
+  // Also without topics, where questions are otherwise picked by number.
+  const mix = await practiceQuestions(db, [], undefined, [Number(had!.replace("practice-", ""))]);
+  assert.deepEqual(mix.map((q) => q.id).sort(), rest.sort());
+});
+
+test("says so when the player has had every question", async () => {
+  await save("art", "one");
+  const [only] = await practiceQuestions(db, ["art"]);
+  assert.equal((await fetchPath(`/v1/practice?topics=art&exclude=${only!.id}`)).status, 404);
+});
+
 test("says so when the chosen topics have no questions", async () => {
   await save("art", "one");
   assert.equal((await fetchPath("/v1/practice?topics=film")).status, 404);

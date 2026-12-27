@@ -43,22 +43,54 @@ import Testing
     #expect(play.current?.id == "b")
 }
 
-@Test func practiceDoesNotRepeatAQuestionStraightAway() throws {
+@Test func practiceNeverRepeatsASmallTopicPlayedToTheEnd() throws {
     var play = PracticePlay()
-    play.add(try questions("a", "b"))
-    for _ in 0..<2 {
-        play.answerCurrent(correctly: true)
-        play.moveOn()
+    var shown: [String] = []
+    // The server keeps sending the same few questions, as a small topic would.
+    for _ in 0..<5 {
+        play.add(try questions("a", "b", "c"))
+        while let question = play.current {
+            shown.append(question.id)
+            play.answerCurrent(correctly: true)
+            play.moveOn()
+        }
     }
-    play.add(try questions("b", "a"))
-    #expect(play.current?.id == "a")
+    #expect(shown == ["a", "b", "c"])
+    #expect(play.add(try questions("a", "b", "c")) == 0)
+    #expect(play.current == nil)
 }
 
-@Test func practiceRepeatsQuestionsWhenThereIsNothingElse() throws {
+@Test func practiceAsksTheServerToLeaveOutWhatItHas() throws {
+    var play = PracticePlay()
+    play.add(try questions("a", "b"))
+    play.answerCurrent(correctly: true)
+    play.moveOn()
+    #expect(play.excludedIDs == ["a", "b"])
+}
+
+@Test func practiceKeepsWhatWasHadWhenTheChoiceChanges() throws {
+    var play = PracticePlay()
+    play.add(try questions("a", "b", "c"))
+    play.answerCurrent(correctly: true)
+    play.moveOn()
+    // "b" is showing but not answered, and "c" has not been shown.
+    play.changeChoice()
+    #expect(play.current == nil)
+    #expect(play.currentResult == nil)
+    #expect(play.answeredCount == 1)
+    play.add(try questions("a", "b", "c", "d"))
+    #expect(play.current?.id == "c")
+    #expect(play.excludedIDs == ["a", "b", "c", "d"])
+    #expect(play.add(try questions("a", "b")) == 0)
+}
+
+@Test func practiceStartsOverWithANewPlay() throws {
     var play = PracticePlay()
     play.add(try questions("a"))
     play.answerCurrent(correctly: true)
     play.moveOn()
+    play = PracticePlay()
     play.add(try questions("a"))
     #expect(play.current?.id == "a")
+    #expect(play.answeredCount == 0)
 }

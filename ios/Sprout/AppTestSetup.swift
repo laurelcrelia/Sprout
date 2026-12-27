@@ -29,7 +29,11 @@ private struct AppTestQuestions: QuestionSource, Decodable {
     func roundDays(through day: Day) async throws -> [Day] { [round.day] }
     func round(for day: Day) async throws -> Round? { round }
     func practiceTopics() async throws -> [String] { topics }
-    func practiceQuestions(topics: Set<String>, level: PracticeLevel) async throws -> [Question] { practice }
+    func practiceQuestions(
+        topics: Set<String>, level: PracticeLevel, excluding: Set<String>
+    ) async throws -> [Question] {
+        practice.filter { !excluding.contains($0.id) }
+    }
     func send(_ report: QuestionReport) async throws {}
 }
 #endif
