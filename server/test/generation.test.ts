@@ -85,6 +85,9 @@ const approve: Verdict = {
   interest: 5,
   inGoodTaste: true,
   repeatsEarlierQuestion: false,
+  answerStandsOut: false,
+  madeUpChoice: false,
+  specialist: false,
 };
 
 class FakeArticles implements ArticleSource {
@@ -302,6 +305,9 @@ const rejections: [string, Partial<Verdict>][] = [
   ["it is dull", { interest: 2 }],
   ["it isn't in good taste", { inGoodTaste: false }],
   ["it repeats an earlier question", { repeatsEarlierQuestion: true }],
+  ["its right answer stands out", { answerStandsOut: true }],
+  ["a wrong choice is made up", { madeUpChoice: true }],
+  ["only a specialist could answer it", { specialist: true }],
 ];
 for (const [reason, verdict] of rejections) {
   test(`rejects a question when ${reason}`, async () => {

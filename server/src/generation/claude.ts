@@ -33,6 +33,12 @@ export interface Verdict {
   interest: number;
   inGoodTaste: boolean;
   repeatsEarlierQuestion: boolean;
+  /** For a multiple-choice question: the right choice differs from the wrong ones in a way that gives it away. */
+  answerStandsOut: boolean;
+  /** For a multiple-choice question: a wrong choice is a name or term that doesn't exist. */
+  madeUpChoice: boolean;
+  /** Only someone who studies the subject could answer it. */
+  specialist: boolean;
 }
 
 export interface QuestionAI {
@@ -58,7 +64,7 @@ Write questions that:
 - can be understood without having seen the article, so never say "according to the article"
 - name what they are about: never say "this period", "this era", "this city" or "the war" for something the question doesn't name, because the player hasn't read the article. Write "Romanesque art" or "Cologne" in full, in the explanation too
 - have exactly one right answer, stated in the article
-- have wrong answers of the same kind and similar length as the right one, believable but clearly wrong to someone who knows
+- have wrong answers of the same kind and similar length as the right one, believable but clearly wrong to someone who knows. They must be real names, places or things, never invented ones, and the right answer must not share word parts with the question or look different from the others in any way
 - stay true for years, so avoid current office holders, populations, prices and records that are often broken
 - each test a different fact
 - are for adults: any subject is fine, but nothing sexually explicit or gory
@@ -102,6 +108,9 @@ const CHECKER = `You check quiz questions before they are published. You are giv
   1: dull, or likely to change or differ from place to place. Example: what is the minimum age to enter a casino?
 - in_good_taste: the players are adults, so subjects such as gambling, alcohol, drugs and war are fine. False only if it is sexually explicit, gory or demeaning.
 - repeats_earlier_question: true if an earlier question, or one before it in this list, has the same answer for the same reason. Sharing only a subject is not a repeat.
+- answer_stands_out: for a multiple-choice question, true if the right choice can be spotted without knowing the subject, for example because it alone shares word parts with the question (such as "dam" and "Amstel" for "What does the name Amsterdam mean?"), or is much longer, more specific or in a different style than the others. Always false for other questions.
+- made_up_choice: for a multiple-choice question, true if any wrong choice is a name, place, term or title that doesn't really exist. Wrong choices must be real things that are wrong here. Always false for other questions.
+- specialist: true if only someone who studies the subject could answer it, for example an obscure name, term or date that most curious adults have never met and can't work out.
 
 Be strict. A rejected question costs nothing, but a wrong one misleads people.`;
 
@@ -217,6 +226,9 @@ const verdictsFormat = jsonSchemaOutputFormat({
           interest: { type: "integer", enum: [1, 2, 3, 4, 5] },
           in_good_taste: { type: "boolean" },
           repeats_earlier_question: { type: "boolean" },
+          answer_stands_out: { type: "boolean" },
+          made_up_choice: { type: "boolean" },
+          specialist: { type: "boolean" },
         },
         required: [
           "picked_index",
@@ -227,6 +239,9 @@ const verdictsFormat = jsonSchemaOutputFormat({
           "interest",
           "in_good_taste",
           "repeats_earlier_question",
+          "answer_stands_out",
+          "made_up_choice",
+          "specialist",
         ],
         additionalProperties: false,
       },
@@ -342,6 +357,9 @@ export class Claude implements QuestionAI {
       interest: verdict.interest,
       inGoodTaste: verdict.in_good_taste,
       repeatsEarlierQuestion: verdict.repeats_earlier_question,
+      answerStandsOut: verdict.answer_stands_out,
+      madeUpChoice: verdict.made_up_choice,
+      specialist: verdict.specialist,
     }));
   }
 
