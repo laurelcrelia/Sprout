@@ -35,15 +35,15 @@ final class PlayingTests: XCTestCase {
         tap(app.buttons["Next question"])
 
         // A tap on the map only places a pin. Nothing is checked until Check.
-        let check = app.buttons["Check"]
-        expect(check)
-        XCTAssertFalse(check.isEnabled)
+        let checkButton = app.buttons["Check"]
+        expect(checkButton)
+        XCTAssertFalse(checkButton.isEnabled)
         let map = app.maps.firstMatch
         expect(map)
         map.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(check.isEnabled, "The pin wasn't placed")
+        XCTAssertTrue(checkButton.isEnabled, "The pin wasn't placed")
         XCTAssertFalse(text(containing: "km away", in: app).exists)
-        check.tap()
+        checkButton.tap()
         expect(text(containing: "km away", in: app))
         tap(app.buttons["Next question"])
 
