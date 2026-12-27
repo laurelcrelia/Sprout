@@ -12,6 +12,12 @@
       "migrations_dir": "migrations"
     }
   ],
+  // For each visitor, counted by each Cloudflare location. Sprout asks far less than this:
+  // a few requests when it opens, and one for every 10 practice questions.
+  "ratelimits": [
+    { "name": "REQUEST_LIMIT", "namespace_id": "1", "simple": { "limit": 30, "period": 60 } },
+    { "name": "REPORT_LIMIT", "namespace_id": "2", "simple": { "limit": 5, "period": 60 } }
+  ],
   // Hourly. Most runs do nothing once the day's questions are written.
   "triggers": { "crons": ["7 * * * *"] },
   "observability": { "enabled": true }
