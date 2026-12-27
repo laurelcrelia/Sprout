@@ -101,20 +101,23 @@ type Row = { id: number; topic: string; prompt: string; content: string };
 /**
  * A few random questions, from the given topics and level if there are any, otherwise from everything.
  * Questions without a level are never served for a level.
+ * Questions numbered in `exclude` (the ones the player has already had) are left out.
  */
 export async function practiceQuestions(
   db: D1Database,
   topics: string[] = [],
   level?: string,
+  exclude: number[] = [],
 ): Promise<Question[]> {
-  if (topics.length === 0 && !level) return randomQuestions(db);
+  if (topics.length === 0 && !level && exclude.length === 0) return randomQuestions(db);
   const { results } = await db
     .prepare(
       `SELECT id, topic, prompt, content FROM practice_questions
        WHERE (?1 = '[]' OR topic IN (SELECT value FROM json_each(?1))) AND (?2 IS NULL OR level = ?2)
+         AND id NOT IN (SELECT value FROM json_each(?4))
        ORDER BY random() LIMIT ?3`,
     )
-    .bind(JSON.stringify(topics), level ?? null, SERVED_AT_ONCE)
+    .bind(JSON.stringify(topics), level ?? null, SERVED_AT_ONCE, JSON.stringify(exclude))
     .all<Row>();
   return results.map(toQuestion);
 }

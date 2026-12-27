@@ -45,7 +45,13 @@ export default {
       // Older versions of the app send no level and get a mix of all levels.
       const level = searchParams.get("level") ?? undefined;
       if (level !== undefined && !LEVELS.includes(level)) return problem(400, "Level is easy, medium or hard");
-      const questions = await practiceQuestions(env.DB, topics, level);
+      // Older versions of the app send nothing here, and may get questions they have already had.
+      const exclude = (searchParams.get("exclude") ?? "")
+        .split(",")
+        .map((id) => id.replace(/^practice-/, ""))
+        .filter((id) => /^\d{1,9}$/.test(id))
+        .map(Number);
+      const questions = await practiceQuestions(env.DB, topics, level, exclude);
       return questions.length > 0 ? json({ questions }) : problem(404, "No practice questions yet");
     }
     // Only the first version of the app uses this.

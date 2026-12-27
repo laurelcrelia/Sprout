@@ -25,7 +25,7 @@ struct PracticeScreen: View {
                     VStack(spacing: 0) {
                         // Only with the first question. Stays until the next one, so nothing moves on answering.
                         if let few = model.fewMatches, isFirstQuestion {
-                            Text("Only \(few) \(few == 1 ? "question matches" : "questions match") your choice so far, so you will see \(few == 1 ? "it" : "them") again.")
+                            Text("Only \(few) \(few == 1 ? "question matches" : "questions match") your choice so far.")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
@@ -40,6 +40,15 @@ struct PracticeScreen: View {
                         } onNext: {
                             Task { await model.moveOn() }
                         }
+                    }
+                } else if model.hadEverything {
+                    ContentUnavailableView {
+                        Label("You've had every question", systemImage: "checkmark.circle")
+                    } description: {
+                        Text("That's all there is for your choice so far. Choose other topics or another level, or start over with the same ones. More questions are added every day.")
+                    } actions: {
+                        Button("Change your choice") { model.changeChoice() }
+                        Button("Start over") { Task { await model.startOver() } }
                     }
                 } else if model.noMatches {
                     ContentUnavailableView {
