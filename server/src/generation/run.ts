@@ -1,4 +1,4 @@
-import { type Candidate, SAME_PLACE_KM, distanceKm, findProblem } from "./candidate.ts";
+import { type Candidate, SAME_PLACE_KM, distanceKm, findProblem, reaching } from "./candidate.ts";
 import type { QuestionAI, Quiz, Verdict } from "./claude.ts";
 import { MAX_RUN_COST_USD, type Settings, topics } from "./settings.ts";
 import type { Rejection, Store } from "./store.ts";
@@ -98,6 +98,12 @@ async function writeAndCheck(
       const reason = rejectionReason(draft, draft.verdict, settings.minInterest);
       if (reason) rejected.push({ prompt: draft.candidate.prompt, reason });
       return !reason;
+    })
+    .map((draft) => {
+      const { place } = draft.candidate;
+      const { pickedPlace } = draft.verdict;
+      if (!place || !pickedPlace) return draft;
+      return { ...draft, candidate: { ...draft.candidate, place: reaching(place, pickedPlace.reachKm) } };
     })
     .sort((a, b) => b.verdict.interest - a.verdict.interest);
   if (answered.length === 0) return [];

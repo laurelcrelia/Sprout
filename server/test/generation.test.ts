@@ -120,7 +120,7 @@ class FakeAI implements QuestionAI {
       // Any other question has no choices. Its answer is the right one unless told otherwise.
       pickedIndex: choices ? choices.indexOf(good.answer) : null,
       pickedNumber: choices || place || items ? null : counted.number!.value,
-      pickedPlace: place ? { latitude: 30.05, longitude: 31.25 } : null,
+      pickedPlace: place ? { latitude: 30.05, longitude: 31.25, reachKm: 20 } : null,
       pickedOrder: items ? ordered.order!.items.map((item) => items.indexOf(item)) : null,
       ...this.verdict,
     }));
@@ -204,8 +204,20 @@ test("saves a map question with its place and tolerance", async () => {
 });
 
 test("rejects a map question when the checker puts the place somewhere else or finds none", async () => {
-  assert.equal((await otherRun(placed, placeArticle, { pickedPlace: { latitude: 31.2, longitude: 29.9 } })).length, 0);
+  assert.equal((await otherRun(placed, placeArticle, { pickedPlace: { latitude: 31.2, longitude: 29.9, reachKm: 20 } })).length, 0);
   assert.equal((await otherRun(placed, placeArticle, { pickedPlace: null })).length, 0);
+});
+
+test("counts a tap anywhere in a big place as right, however far it reaches", async () => {
+    const reach = async (reachKm: number) => {
+    await platform.env.DB.prepare("DELETE FROM questions WHERE run_id IS NOT NULL").run();
+    const pickedPlace = { latitude: 30.05, longitude: 31.25, reachKm };
+    const [saved] = await otherRun(placed, placeArticle, { pickedPlace });
+    return JSON.parse(saved.content).toleranceKm;
+  };
+  assert.equal(await reach(599.5), 600);
+  assert.equal(await reach(20), 300);
+  assert.equal(await reach(9000), 2500);
 });
 
 test("saves a put-in-order question with the items in the right order", async () => {
