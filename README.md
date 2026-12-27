@@ -9,6 +9,11 @@ Five new questions a day, each with the story behind the answer and a source you
 
 Swift 6 · SwiftUI · TypeScript · Cloudflare Workers · D1 · Claude API
 
+<img src="docs/images/home.png" width="23%" alt="Start screen with today's round, practice and the calendar">
+<img src="docs/images/answer.png" width="23%" alt="A right answer with the story behind it and its source">
+<img src="docs/images/map.png" width="23%" alt="A map question after answering, showing the guess and the right place">
+<img src="docs/images/number.png" width="23%" alt="A slider to guess the height of Mount Everest">
+
 </div>
 
 ## What you can do
