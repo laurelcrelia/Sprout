@@ -14,7 +14,7 @@ An iPhone app that makes learning general knowledge fun: history, geography, cul
 
 Run each command on its own, exactly as written, without `&&`, pipes or extra options: Claude's runs on GitHub refuse anything else. Go back to the main folder with `cd` before the Swift tests.
 
-`README.md` says how to run the app and the server together.
+`docs/development.md` says how to run the app and the server together. `README.md` is for visitors: keep it short, and put instructions in `docs/`.
 
 The app icon's images are drawn by `ios/Scripts/make-app-icon.mjs`, using only what Node.js includes. Create it if it isn't there. Run it from the main folder, with no options: `node ios/Scripts/make-app-icon.mjs`. Claude's runs on GitHub may not run other `node` commands.
 
