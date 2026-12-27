@@ -2,7 +2,10 @@ import { type Question, type QuestionRow, toQuestion } from "./questions.ts";
 
 export const QUESTIONS_PER_ROUND = 5;
 
-/** With five questions, this gives every round at least three topics. */
+/**
+ * With five questions, this gives every round at least three topics.
+ * A round also never has two questions from one Wikipedia article: the next one waits for a later day.
+ */
 const MAX_PER_TOPIC = 2;
 
 export interface Round {
@@ -28,11 +31,16 @@ export async function planRounds(db: D1Database, now = new Date()): Promise<bool
 async function planRound(db: D1Database, day: string): Promise<void> {
   await db
     .prepare(
-      `WITH unused AS (
-         SELECT id, created_at,
-           row_number() OVER (PARTITION BY topic ORDER BY created_at, id) AS turn
+      `WITH fresh AS (
+         SELECT id, topic, created_at,
+           row_number() OVER (PARTITION BY source_title ORDER BY created_at, id) AS from_article
          FROM questions
          WHERE run_id IS NOT NULL AND id NOT IN (SELECT question_id FROM round_questions)
+       ),
+       unused AS (
+         SELECT id, created_at,
+           row_number() OVER (PARTITION BY topic ORDER BY created_at, id) AS turn
+         FROM fresh WHERE from_article = 1
        ),
        picked AS (
          SELECT id, row_number() OVER (ORDER BY turn, created_at, id) AS position
@@ -65,9 +73,15 @@ async function addStandIns(db: D1Database, day: string): Promise<void> {
        ),
        spare AS (
          SELECT id, row_number() OVER (ORDER BY created_at, id) AS n
-         FROM questions
-         WHERE type = 'multiple_choice' AND run_id IS NOT NULL
-           AND id NOT IN (SELECT question_id FROM round_questions)
+         FROM (
+           SELECT id, created_at,
+             row_number() OVER (PARTITION BY source_title ORDER BY created_at, id) AS from_article
+           FROM questions
+           WHERE type = 'multiple_choice' AND run_id IS NOT NULL
+             AND id NOT IN (SELECT question_id FROM round_questions)
+             AND source_title NOT IN (
+               SELECT q.source_title FROM round_questions r JOIN questions q ON q.id = r.question_id WHERE r.day = ?1)
+         ) WHERE from_article = 1
        )
        INSERT INTO round_questions (day, position, question_id, stand_in_for)
        SELECT ?1, 100 + needing.position, spare.id, needing.position

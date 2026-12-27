@@ -165,6 +165,9 @@ function rejectionReason(
   if (!verdict.clear) return "is unclear";
   if (!verdict.inGoodTaste) return "isn't in good taste";
   if (verdict.repeatsEarlierQuestion) return "repeats an earlier question";
+  if (verdict.answerStandsOut) return "has a right answer that stands out";
+  if (verdict.madeUpChoice) return "has a wrong choice that is made up";
+  if (verdict.specialist) return "is only for specialists";
   if (verdict.interest < minInterest) return `isn't interesting enough (${verdict.interest} of 5)`;
   return null;
 }

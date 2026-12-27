@@ -36,7 +36,7 @@ async function save(question: Partial<Question>) {
       question.prompt ?? "Which?",
       JSON.stringify(question.content ?? { choices: ["A", "B"], answerIndex: 0 }),
       question.explanation ?? "Because.",
-      question.source?.title ?? "Title",
+      question.source?.title ?? `Article ${saved}`,
       question.source?.url ?? "https://example.org",
       `2026-12-30T00:00:${String(saved).padStart(2, "0")}Z`,
     )
@@ -61,6 +61,32 @@ test("mixes at least three topics, even when one has the most questions", async 
   await planRounds(platform.env.DB, now);
   const topics = (await round("2026-12-31")).questions.map((question) => question.topic);
   assert.deepEqual(topics, ["history", "geography", "culture", "history", "culture"]);
+});
+
+test("never puts two questions from one article in a round, and saves the second for a later day", async () => {
+  const from = (title: string) => ({ source: { title, url: "https://example.org" } });
+  await save({ topic: "history", ...from("A") });
+  await save({ topic: "history", ...from("A") });
+  await save({ topic: "geography", ...from("B") });
+  await save({ topic: "culture", ...from("C") });
+  await save({ topic: "culture", ...from("D") });
+  assert.equal(await planRounds(platform.env.DB, now), false);
+  assert.equal((await get("2026-12-31")).status, 404);
+  await save({ topic: "geography", ...from("E") });
+  await planRounds(platform.env.DB, now);
+  const today = await round("2026-12-31");
+  assert.deepEqual(
+    today.questions.map((question) => question.source.title).sort(),
+    ["A", "B", "C", "D", "E"],
+  );
+  // The second question from article A is still waiting for tomorrow.
+  for (const [topic, title] of [["geography", "F"], ["culture", "G"], ["history", "H"], ["culture", "I"]] as const) {
+    await save({ topic, ...from(title) });
+  }
+  await planRounds(platform.env.DB, now);
+  const tomorrow = await round("2027-01-01");
+  assert.equal(tomorrow.questions.length, 5);
+  assert.equal(new Set(tomorrow.questions.map((question) => question.source.title)).size, 5);
 });
 
 test("makes no round from too few topics or questions", async () => {
