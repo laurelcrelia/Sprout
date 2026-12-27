@@ -16,6 +16,15 @@ public enum PracticeChoice {
     public static func usable(saved: Set<String>, offered: [String]) -> Set<String> {
         saved.intersection(offered)
     }
+
+    /// What the Start button says: what the player is about to practise.
+    public static func startLabel(topicCount: Int) -> String {
+        switch topicCount {
+        case ...0: "Practise everything"
+        case 1: "Practise 1 topic"
+        default: "Practise \(topicCount) topics"
+        }
+    }
 }
 
 /// Keeps the choice on the phone.
