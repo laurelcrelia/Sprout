@@ -34,16 +34,29 @@ final class PlayingTests: XCTestCase {
         expect(text(containing: "The answer: 8,849 metres", in: app))
         tap(app.buttons["Next question"])
 
+        // A tap on the map only places a pin. Nothing is checked until Check.
+        let check = app.buttons["Check"]
+        expect(check)
+        XCTAssertFalse(check.isEnabled)
+        let map = app.maps.firstMatch
+        expect(map)
+        map.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(check.isEnabled, "The pin wasn't placed")
+        XCTAssertFalse(text(containing: "km away", in: app).exists)
+        check.tap()
+        expect(text(containing: "km away", in: app))
+        tap(app.buttons["Next question"])
+
         tap(app.buttons["Denmark"])
         expect(app.staticTexts["That's right!"])
         tap(app.buttons["See your result"])
-        expect(text(containing: "1 of 3 right", in: app))
+        expect(text(containing: "1 of 4 right", in: app))
         try check(app, "Result")
 
         // The start screen remembers it.
         app.navigationBars.buttons.firstMatch.tap()
         expect(app.navigationBars["Sprout"])
-        expect(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "1 of 3 right")).firstMatch)
+        expect(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "1 of 4 right")).firstMatch)
     }
 
     @MainActor
