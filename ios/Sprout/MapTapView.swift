@@ -43,14 +43,12 @@ struct MapTapView: View {
                     guard attempt.isCorrect == nil, let coordinate = proxy.convert(point, from: .local)
                     else { return }
                     tapped = coordinate
-                    attempt.tap(latitude: coordinate.latitude, longitude: coordinate.longitude)
-                    withAnimation { camera = .rect(.showing(place, and: coordinate)) }
-                    if let isCorrect = attempt.isCorrect { onAnswer(isCorrect) }
+                    attempt.placePin(latitude: coordinate.latitude, longitude: coordinate.longitude)
                 }
             }
             .frame(height: 300)
             .clipShape(.rect(cornerRadius: 16))
-            .accessibilityHint("Tap the map to answer")
+            .accessibilityHint("Tap the map to place a pin")
 
             if let distance = attempt.distanceKm {
                 Text(
@@ -60,9 +58,22 @@ struct MapTapView: View {
                 )
                 .font(.headline)
             } else {
-                Text("Tap where you think it is.")
+                Text(tapped == nil ? "Tap where you think it is." : "Tap somewhere else to move the pin.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+
+                Button {
+                    guard let tapped else { return }
+                    attempt.check()
+                    withAnimation { camera = .rect(.showing(place, and: tapped)) }
+                    if let isCorrect = attempt.isCorrect { onAnswer(isCorrect) }
+                } label: {
+                    Text("Check").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Mode.dailyColor)
+                .controlSize(.large)
+                .disabled(!attempt.canCheck)
             }
         }
         .sensoryFeedback(trigger: attempt.isCorrect) { _, isCorrect in

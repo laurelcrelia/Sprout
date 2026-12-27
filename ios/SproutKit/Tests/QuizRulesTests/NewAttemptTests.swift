@@ -103,23 +103,43 @@ private let everest: NumberGuess = try! decode(
     #expect(attempt.isCorrect == false)
 }
 
-@Test func tapNearThePlaceIsRight() {
+@Test func pinNearThePlaceIsRightOnceChecked() {
     var attempt = MapTapAttempt(cairo)
     #expect(attempt.isCorrect == nil)
-    attempt.tap(latitude: 30.5, longitude: 31.0)
+    attempt.placePin(latitude: 30.5, longitude: 31.0)
+    #expect(attempt.isCorrect == nil)
+    attempt.check()
     #expect(attempt.isCorrect == true)
 }
 
-@Test func tapFarAwayIsWrong() {
+@Test func pinFarAwayIsWrong() {
     var attempt = MapTapAttempt(cairo)
-    attempt.tap(latitude: 48.8, longitude: 2.3)
+    attempt.placePin(latitude: 48.8, longitude: 2.3)
+    attempt.check()
     #expect(attempt.isCorrect == false)
 }
 
-@Test func onlyTheFirstTapCounts() {
+@Test func cannotCheckWithoutAPin() {
     var attempt = MapTapAttempt(cairo)
-    attempt.tap(latitude: 48.8, longitude: 2.3)
-    attempt.tap(latitude: 30.0444, longitude: 31.2357)
+    #expect(!attempt.canCheck)
+    attempt.check()
+    #expect(attempt.isCorrect == nil)
+}
+
+@Test func theLastPinCounts() {
+    var attempt = MapTapAttempt(cairo)
+    attempt.placePin(latitude: 48.8, longitude: 2.3)
+    attempt.placePin(latitude: 30.0444, longitude: 31.2357)
+    attempt.check()
+    #expect(attempt.isCorrect == true)
+}
+
+@Test func cannotMovePinAfterChecking() {
+    var attempt = MapTapAttempt(cairo)
+    attempt.placePin(latitude: 48.8, longitude: 2.3)
+    attempt.check()
+    attempt.placePin(latitude: 30.0444, longitude: 31.2357)
+    attempt.check()
     #expect(attempt.isCorrect == false)
 }
 

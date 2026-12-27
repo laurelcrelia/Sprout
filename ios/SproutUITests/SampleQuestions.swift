@@ -2,7 +2,7 @@ import Foundation
 
 /// Puts together what the app gets in a test, from the examples in `shared` of what the server sends.
 enum SampleQuestions {
-    /// A round for today with a number question between two others, and one practice question.
+    /// A round for today with a number question and a map question between two others, and one practice question.
     static func forToday() throws -> String {
         let round = try read("sample-round.json")
         guard let questions = round["questions"] as? [Any], questions.count > 1 else {
@@ -12,7 +12,7 @@ enum SampleQuestions {
         let everything: [String: Any] = [
             "round": [
                 "day": today,
-                "questions": [questions[0], try read("sample-number-question.json"), questions[1]],
+                "questions": [questions[0], try read("sample-number-question.json"), try read("sample-map-question.json"), questions[1]],
             ],
             "topics": try read("sample-practice-topics.json")["topics"] ?? [],
             "practice": try read("sample-practice.json")["questions"] ?? [],
