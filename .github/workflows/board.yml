@@ -15,9 +15,11 @@ permissions: {}
 jobs:
   build-issue:
     # "planned" is GitHub's category for Todo. Only Laurel can start a run.
+    # Claude follows the issue's text, so only issues Laurel wrote are built.
     # Without an earlier status the issue is new, so nothing starts until its card is moved.
     if: >-
       github.actor == 'laurelcrelia' &&
+      github.event.issue.user.login == 'laurelcrelia' &&
       github.event.status.category == 'planned' &&
       github.event.changes.status.from != null &&
       github.event.issue.state == 'open'
@@ -53,6 +55,27 @@ jobs:
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$ISSUE/labels/blocked" --silent || true
           fi
 
+      # Claude gets the issue from here and can't look up issues itself, because on a public
+      # repository anyone can comment, and a comment could carry hidden instructions.
+      - name: Collect what Laurel and Claude wrote
+        id: issue
+        if: steps.existing.outputs.pr == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          end="end-$(openssl rand -hex 16)" # can't be guessed, so no text can close the output early
+          {
+            echo "text<<$end"
+            gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE" --jq '"# \(.title)\n\n\(.body // "")"'
+            gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments?per_page=100" --jq '
+              .[] | select(.user.login | IN("laurelcrelia", "claude[bot]", "github-actions[bot]"))
+              | "\n## Comment by \(.user.login)\n\n\(.body)"'
+            printf '\n# Other open issues\n\n'
+            gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=open&creator=laurelcrelia&per_page=100" --jq '
+              .[] | select(.pull_request == null) | "- #\(.number) \(.title)"'
+            echo "$end"
+          } >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.existing.outputs.pr == ''
         with:
@@ -73,17 +96,21 @@ jobs:
           prompt: |
             Work on issue #${{ github.event.issue.number }} by following .claude/skills/work-issue/SKILL.md.
 
+            The issue, its comments and the list of open issues are at the end of this prompt. You can't look up others.
+
             You are already on the right branch, ${{ env.BRANCH }}. Nobody can answer you during this run.
             If you must stop, say why in one comment on the issue with `gh issue comment`.
             When you are done, commit, run `git push origin ${{ env.BRANCH }}`, and open the pull request
             with `gh pr create`. Run each command on its own, not joined with `&&`.
             Run the tests exactly as CLAUDE.md writes them, from the repository's main folder for Swift.
+
+            ${{ steps.issue.outputs.text }}
           # acceptEdits: Claude may edit files, but any command not allowed here is refused.
           claude_args: |
             --permission-mode acceptEdits
             --model sonnet
             --max-turns 80
-            --allowedTools "Bash(npm ci),Bash(npm run check),Bash(npm test),Bash(node ios/Scripts/make-app-icon.mjs),Bash(swift test --package-path ios/SproutKit),Bash(swift test --package-path ios/SproutKit *),Bash(gh issue view *),Bash(gh issue comment ${{ github.event.issue.number }} *),Bash(git add *),Bash(git commit *),Bash(git push origin ${{ env.BRANCH }}),Bash(gh pr create *)"
+            --allowedTools "Bash(npm ci),Bash(npm run check),Bash(npm test),Bash(node ios/Scripts/make-app-icon.mjs),Bash(swift test --package-path ios/SproutKit),Bash(swift test --package-path ios/SproutKit *),Bash(gh issue comment ${{ github.event.issue.number }} *),Bash(git add *),Bash(git commit *),Bash(git push origin ${{ env.BRANCH }}),Bash(gh pr create *)"
 
       - name: List the commands that were refused
         if: ${{ always() && steps.claude.outputs.execution_file != '' }}
