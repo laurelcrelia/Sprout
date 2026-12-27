@@ -96,7 +96,7 @@ struct EarlierDaysCalendar: View {
                 } label: {
                     Label {
                         Text(
-                            "\(cell.isToday ? "Today, " : "")\(cell.number): \(cell.status.map(describe) ?? "")\(scoreText(cell.score).map { ", \($0)" } ?? "")"
+                            "\(cell.isToday ? "Today, " : "")\(cell.number): \(cell.status.map(describe) ?? "")"
                         )
                     } icon: {
                         Image(systemName: cell.status.map(symbol) ?? "circle")
@@ -141,10 +141,6 @@ private func describe(_ status: RoundCalendar.Status) -> String {
     }
 }
 
-private func scoreText(_ score: RoundCalendar.Score?) -> String? {
-    score.map { "\($0.correct)/\($0.total)" }
-}
-
 private func symbol(_ status: RoundCalendar.Status) -> String {
     switch status {
     case .finished: "checkmark.circle.fill"
@@ -177,12 +173,7 @@ private struct DayCell: View {
         VStack(spacing: 2) {
             Text("\(cell.number)")
                 .font(.callout)
-            if let score = scoreText(cell.score) {
-                Text(score)
-                    .font(.caption2)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            } else if let status = cell.status, cell.hasRound {
+            if let status = cell.status, cell.hasRound {
                 Image(systemName: symbol(status))
                     .font(.caption2)
             }
@@ -200,7 +191,6 @@ private struct DayCell: View {
         let date = cell.day.date()?.formatted(.dateTime.day().month(.wide)) ?? "\(cell.number)"
         let day = cell.isToday ? "Today, \(date)" : date
         guard let status = cell.status else { return day }
-        let score = scoreText(cell.score).map { ", \($0)" } ?? ""
-        return "\(day), \(describe(status))\(score)"
+        return "\(day), \(describe(status))"
     }
 }

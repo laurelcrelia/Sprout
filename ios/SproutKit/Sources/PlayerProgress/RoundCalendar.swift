@@ -10,19 +10,12 @@ public struct RoundCalendar: Equatable, Sendable {
         case noRound
     }
 
-    public struct Score: Equatable, Sendable {
-        public let correct: Int
-        public let total: Int
-    }
-
     public struct Cell: Equatable, Sendable, Identifiable {
         public let day: Day
         public let number: Int
         /// `nil` for days after today, and for today if its round isn't ready yet.
         public let status: Status?
         public let isToday: Bool
-        /// Correct answers and questions, only for finished days.
-        public let score: Score?
 
         public var id: Day { day }
         /// Only days with a round can be opened.
@@ -75,12 +68,7 @@ public struct RoundCalendar: Equatable, Sendable {
             } else {
                 status = nil
             }
-            var score: Score?
-            if status == .finished, let record = entries[day]?.record {
-                score = Score(correct: record.correctCount, total: record.questionCount)
-            }
-            places.append(
-                Cell(day: day, number: number, status: status, isToday: day == today, score: score))
+            places.append(Cell(day: day, number: number, status: status, isToday: day == today))
         }
         while places.count % 7 != 0 { places.append(nil) }
         weeks = stride(from: 0, to: places.count, by: 7).map { Array(places[$0..<$0 + 7]) }
