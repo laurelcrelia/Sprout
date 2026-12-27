@@ -36,6 +36,20 @@ private func overview(days: [String], records: [RoundRecord] = []) -> RoundOverv
     #expect(status(11) == nil)
 }
 
+@Test func onlyFinishedDaysHaveAScore() {
+    var started = RoundRecord(day: day("2026-12-02"), questionCount: 2)
+    started.add(questionID: "a", isCorrect: true)
+    var finished = RoundRecord(day: day("2026-12-03"), questionCount: 2)
+    finished.add(questionID: "a", isCorrect: true)
+    finished.add(questionID: "b", isCorrect: false)
+    let o = overview(
+        days: ["2026-12-02", "2026-12-03", "2026-12-04"], records: [started, finished])
+    let cells = RoundCalendar(year: 2026, month: 12, overview: o, today: today)
+        .weeks.flatMap { $0 }.compactMap { $0 }
+    #expect(cells[2].score == RoundCalendar.Score(correct: 1, total: 2))
+    #expect(cells[1].score == nil && cells[3].score == nil && cells[0].score == nil)
+}
+
 @Test func showsTodayWithItsStatusAndMarksIt() {
     var started = RoundRecord(day: today, questionCount: 2)
     started.add(questionID: "a", isCorrect: true)

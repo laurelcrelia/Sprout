@@ -96,7 +96,7 @@ struct EarlierDaysCalendar: View {
                 } label: {
                     Label {
                         Text(
-                            "\(cell.isToday ? "Today, " : "")\(cell.number): \(cell.status.map(describe) ?? "")"
+                            "\(cell.isToday ? "Today, " : "")\(cell.number): \(cell.status.map(describe) ?? "")\(scoreText(cell.score).map { ", \($0)" } ?? "")"
                         )
                     } icon: {
                         Image(systemName: cell.status.map(symbol) ?? "circle")
@@ -111,12 +111,16 @@ struct EarlierDaysCalendar: View {
     }
 
     private var legend: some View {
-        HStack(spacing: 12) {
-            ForEach([RoundCalendar.Status.finished, .started, .notPlayed, .noRound], id: \.self) {
-                status in
-                Label(describe(status), systemImage: symbol(status))
-                    .labelStyle(.titleAndIcon)
-            }
+        let statuses: [RoundCalendar.Status] = [.finished, .started, .notPlayed]
+        let items = ForEach(statuses, id: \.self) { status in
+            Label(describe(status), systemImage: symbol(status))
+                .labelStyle(.titleAndIcon)
+                .lineLimit(1)
+                .fixedSize()
+        }
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { items }
+            VStack(alignment: .leading, spacing: 4) { items }
         }
         .font(.caption2)
         .foregroundStyle(.secondary)
@@ -135,6 +139,10 @@ private func describe(_ status: RoundCalendar.Status) -> String {
     case .notPlayed: "Not played yet"
     case .noRound: "No round"
     }
+}
+
+private func scoreText(_ score: RoundCalendar.Score?) -> String? {
+    score.map { "\($0.correct)/\($0.total)" }
 }
 
 private func symbol(_ status: RoundCalendar.Status) -> String {
@@ -159,7 +167,7 @@ private struct DayCell: View {
                 .accessibilityAddTraits(.isButton)
         } else {
             content
-                .foregroundStyle(.secondary)
+                .opacity(0.4)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(label)
         }
@@ -169,7 +177,12 @@ private struct DayCell: View {
         VStack(spacing: 2) {
             Text("\(cell.number)")
                 .font(.callout)
-            if let status = cell.status {
+            if let score = scoreText(cell.score) {
+                Text(score)
+                    .font(.caption2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            } else if let status = cell.status, cell.hasRound {
                 Image(systemName: symbol(status))
                     .font(.caption2)
             }
@@ -187,6 +200,7 @@ private struct DayCell: View {
         let date = cell.day.date()?.formatted(.dateTime.day().month(.wide)) ?? "\(cell.number)"
         let day = cell.isToday ? "Today, \(date)" : date
         guard let status = cell.status else { return day }
-        return "\(day), \(describe(status))"
+        let score = scoreText(cell.score).map { ", \($0)" } ?? ""
+        return "\(day), \(describe(status))\(score)"
     }
 }
