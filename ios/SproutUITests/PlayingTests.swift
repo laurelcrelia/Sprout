@@ -41,7 +41,8 @@ final class PlayingTests: XCTestCase {
         let map = app.maps.firstMatch
         expect(map)
         map.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(checkButton.isEnabled, "The pin wasn't placed")
+        // The map first waits a moment to see if the tap is part of a double tap, which zooms.
+        XCTAssertTrue(checkButton.wait(for: \.isEnabled, toEqual: true, timeout: 5), "The pin wasn't placed")
         XCTAssertFalse(text(containing: "km away", in: app).exists)
         checkButton.tap()
         expect(text(containing: "km away", in: app))
