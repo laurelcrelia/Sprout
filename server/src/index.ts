@@ -4,6 +4,7 @@ import { settings } from "./generation/settings.ts";
 import { Store } from "./generation/store.ts";
 import { Wikipedia } from "./generation/wikipedia.ts";
 import { LEVELS, collectPracticeQuestions, practiceQuestions, practiceTopics } from "./practice.ts";
+import { withinLimit } from "./limits.ts";
 import { latestQuestion } from "./questions.ts";
 import { REASONS, saveReport } from "./reports.ts";
 import { planRounds, roundDays, roundFor } from "./rounds.ts";
@@ -11,6 +12,8 @@ import { planRounds, roundDays, roundFor } from "./rounds.ts";
 export default {
   async fetch(request, env): Promise<Response> {
     const { pathname, searchParams } = new URL(request.url);
+    const limit = pathname === "/v1/reports" ? env.REPORT_LIMIT : env.REQUEST_LIMIT;
+    if (!(await withinLimit(limit, request))) return problem(429, "Too many requests", { "Retry-After": "60" });
     const day = pathname.match(/^\/v1\/rounds\/(\d{4}-\d{2}-\d{2})$/)?.[1];
     const others = ["/v1/rounds", "/v1/practice", "/v1/practice/topics", "/v1/questions/latest"];
     if (pathname === "/v1/reports") {
