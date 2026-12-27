@@ -231,7 +231,23 @@ test("saves a put-in-order question with the items in the right order", async ()
 });
 
 test("rejects a put-in-order question unless the checker finds exactly the same order", async () => {
-  assert.equal((await otherRun(ordered, orderArticle, { pickedOrder: [1, 0, 2, 3] })).length, 0);
+  // The items are shuffled, so a fixed answer would sometimes be right. This one never is.
+  class SwapsTwo extends FakeAI {
+    override async answerBlind(a: Article, quizzes: Quiz[], earlier: string[]) {
+      const verdicts = await super.answerBlind(a, quizzes, earlier);
+      return verdicts.map((verdict) => {
+        const [first, second, ...rest] = verdict.pickedOrder!;
+        return { ...verdict, pickedOrder: [second!, first!, ...rest] };
+      });
+    }
+  }
+  const ai = new SwapsTwo();
+  ai.candidates = [ordered];
+  const articles = new FakeArticles();
+  articles.found = orderArticle;
+  await run(ai, articles);
+  assert.equal((await rows("SELECT * FROM questions WHERE run_id IS NOT NULL")).length, 0);
+
   assert.equal((await otherRun(ordered, orderArticle, { pickedOrder: [0, 1, 2] })).length, 0);
   assert.equal((await otherRun(ordered, orderArticle, { pickedOrder: [0, 1, 2, 9] })).length, 0);
   assert.equal((await otherRun(ordered, orderArticle, { pickedOrder: null })).length, 0);
