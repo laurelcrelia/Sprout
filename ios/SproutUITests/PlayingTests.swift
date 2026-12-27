@@ -51,7 +51,8 @@ final class PlayingTests: XCTestCase {
         tap(app.buttons["Denmark"])
         expect(app.staticTexts["That's right!"])
         tap(app.buttons["See your result"])
-        expect(text(containing: "1 of 4 right", in: app))
+        // The number and the words under it are read out as one, so the score is not a plain text.
+        expect(score(in: app))
         expect(app.staticTexts["Every round teaches you something new."])
         expect(app.images["Question 4: right"])
         try check(app, "Result")
@@ -59,7 +60,7 @@ final class PlayingTests: XCTestCase {
         // The start screen remembers it.
         app.navigationBars.buttons.firstMatch.tap()
         expect(app.navigationBars["Sprout"])
-        expect(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "1 of 4 right")).firstMatch)
+        expect(score(in: app))
     }
 
     @MainActor
@@ -107,6 +108,11 @@ final class PlayingTests: XCTestCase {
     @MainActor
     private func expect(_ element: XCUIElement, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), "Not on the screen: \(element)", line: line)
+    }
+
+    @MainActor
+    private func score(in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "1 of 4 right")).firstMatch
     }
 
     @MainActor
