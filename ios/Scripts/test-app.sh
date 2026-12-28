@@ -10,13 +10,23 @@ if [[ "$(xcode-select -p 2> /dev/null)" != *.app/* && -d /Applications/Xcode.app
   export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 fi
 
-# A new iPhone simulator starts hundreds of services at once, which keeps GitHub's Macs too busy to
-# run the tests for minutes. Sprout needs none of these, so they are turned off before the first
-# start. The simulator reads the list from this file, which Apple does not document: if it ever stops
-# working, the tests only get slower.
+# A new iPhone simulator starts hundreds of services at once, which overloads GitHub's Macs for
+# minutes. Sprout needs none of these, so they are turned off before the first start. Try any
+# addition on GitHub first: without some services, such as nanoregistryd, the simulator hangs. Apple
+# doesn't document the file the list goes into. If it ever stops working, the tests only get slower.
 unused_services=(
   PosterBoard chronod apsd diagnosticd mobileassetd assistantd siriactionsd searchd healthd
-  healthappd photoanalysisd mediaanalysisd
+  healthappd photoanalysisd mediaanalysisd assistant_service assistant_cdmd siriknowledged
+  siriinferenced sirittsd corespeechd spotlightknowledged spotlightknowledged.updater
+  corespotlightservice suggestd parsecd parsec-fbf proactiveeventtrackerd intelligenceplatformd
+  intelligencecontextd intelligenceflowd intelligencetasksd knowledgeconstructiond
+  generativeexperiencesd modelcatalogd modelmanagerd mlhostd mlruntimed triald geoanalyticsd
+  imageplaygroundd mediaanalysisd.service mediastream.mstreamd amsengagementd
+  amsondevicestoraged amsaccountsd jetpackassetd newsd weatherd tipsd gamed callintelligenced
+  assetsubscriptiond assetsd assetsd.nebulad cloudphotod photosface appstored
+  appstorecomponentsd itunesstored storekitd musicd merchantd financed email.maild
+  icloudmailagent remindd exchangesyncd homed homeeventsd bookdatastored voicebankingd
+  translationd biomesyncd findmy.findmylocated
 )
 turn_off_unused_services() {
   local folder="/private/var/tmp/com.apple.CoreSimulator.SimDevice.$1"
