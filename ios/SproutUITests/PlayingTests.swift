@@ -9,7 +9,7 @@ final class PlayingTests: XCTestCase {
     /// Shows where a test stopped, in Xcode and on the pull request.
     @MainActor
     override func tearDown() async throws {
-        guard let testRun, !testRun.hasSucceeded else { return }
+        guard let testRun, testRun.totalFailureCount > 0 else { return }
         keepScreenshot(XCUIScreen.main.screenshot(), "Where it failed")
     }
 
@@ -78,7 +78,7 @@ final class PlayingTests: XCTestCase {
         tap(app.buttons["Geography"])
         try check(app, "Topics")
         tap(app.buttons["Practise 1 topic"])
-        tap(app.buttons["Honshu (failing on purpose)"])
+        tap(app.buttons["Honshu"])
         expect(app.navigationBars["1 of 1 right"])
         try check(app, "Practice")
         tap(app.buttons["Back to start"])

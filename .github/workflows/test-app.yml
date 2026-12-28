@@ -134,7 +134,10 @@ jobs:
             if [ -n "$COMMIT" ]; then
               open=' open'
               for phone in "iPhone 15" "iPhone 13 mini"; do
-                [ -d "screenshots/$phone" ] || continue
+                if [ ! -d "screenshots/$phone" ]; then
+                  printf '\nThere are no pictures of the %s.\n' "$phone"
+                  continue
+                fi
                 titles='|' line='|' pictures='|'
                 for file in "screenshots/$phone"/*.png; do
                   name=$(basename "$file" .png)

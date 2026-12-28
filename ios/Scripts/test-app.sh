@@ -10,12 +10,45 @@ if [[ "$(xcode-select -p 2> /dev/null)" != *.app/* && -d /Applications/Xcode.app
   export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 fi
 
+# A new iPhone simulator starts hundreds of services at once, which keeps GitHub's Macs too busy to
+# run the tests for minutes. Sprout needs none of these, so they are turned off before the first
+# start. The simulator reads the list from this file, which Apple does not document: if it ever stops
+# working, the tests only get slower.
+unused_services=(
+  PosterBoard chronod apsd mobileassetd MobileAsset.ManifestStorageService assetsubscriptiond
+  assistantd assistant_service assistant_cdmd siriactionsd siriknowledged siriinferenced
+  sirittsd corespeechd siri.context.service searchd spotlightknowledged
+  spotlightknowledged.updater corespotlightservice suggestd parsecd parsec-fbf
+  proactiveeventtrackerd intelligenceplatformd intelligencecontextd intelligenceflowd
+  intelligencetasksd knowledgeconstructiond generativeexperiencesd modelcatalogd modelmanagerd
+  mlhostd mlruntimed triald geoanalyticsd imageplaygroundd photoanalysisd mediaanalysisd
+  mediaanalysisd.service assetsd assetsd.nebulad cloudphotod photosface mediastream.mstreamd
+  healthd healthappd healthrecordsd healtheventsd healthcontentd finhealthd fitcore
+  fitcore.session fitnesscoachingd fitnessintelligenced activityawardsd activitysharingd sleepd
+  amsengagementd amsondevicestoraged amsaccountsd appstored appstorecomponentsd itunesstored
+  itunescloudd storekitd managedappdistributiond jetpackassetd musicd merchantd financed passd
+  email.maild icloudmailagent remindd calaccessd exchangesyncd newsd weatherd tipsd gamed homed
+  homeeventsd bookdatastored voicebankingd translationd nanoregistryd nanoregistrylaunchd
+  nanotimekitcompaniond nanobackupd companiond rapportd sharingd
+  telephonyutilities.callservicesd callintelligenced cloudd bird biomesyncd syncdefaultsd
+  ScreenTimeAgent familycircled followupd findmy.findmylocated
+)
+turn_off_unused_services() {
+  local folder="/private/var/tmp/com.apple.CoreSimulator.SimDevice.$1"
+  mkdir -p "$folder"
+  {
+    echo '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>'
+    printf '<key>com.apple.%s</key><true/>\n' "${unused_services[@]}"
+    echo '</dict></plist>'
+  } > "$folder/disabled.plist"
+}
+
 if [[ $# -eq 0 ]]; then set -- "iPhone 15" "iPhone 13 mini"; fi
 destinations=()
 for phone in "$@"; do
   name="Sprout tests $phone"
   if ! xcrun simctl list devices available | grep -qF "$name ("; then
-    xcrun simctl create "$name" "$phone" > /dev/null
+    turn_off_unused_services "$(xcrun simctl create "$name" "$phone")"
   fi
   destinations+=(-destination "platform=iOS Simulator,name=$name")
 done
