@@ -1,5 +1,6 @@
 #!/bin/bash
 # Taps through the app on an iPhone 15 and an iPhone 13 mini. Needs a Mac with Xcode 27.
+# To use only one of them, name it: ios/Scripts/test-app.sh "iPhone 15"
 # Uses its own two simulators, so the ones you play in keep their progress.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -9,8 +10,9 @@ if [[ "$(xcode-select -p 2> /dev/null)" != *.app/* && -d /Applications/Xcode.app
   export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 fi
 
+if [[ $# -eq 0 ]]; then set -- "iPhone 15" "iPhone 13 mini"; fi
 destinations=()
-for phone in "iPhone 15" "iPhone 13 mini"; do
+for phone in "$@"; do
   name="Sprout tests $phone"
   if ! xcrun simctl list devices available | grep -qF "$name ("; then
     xcrun simctl create "$name" "$phone" > /dev/null
@@ -20,6 +22,11 @@ done
 
 result=ios/build/app-tests.xcresult
 rm -rf "$result"
-xcodebuild test -quiet -project ios/Sprout.xcodeproj -scheme Sprout \
-  "${destinations[@]}" -resultBundlePath "$result"
-echo "The app tests passed on both iPhones. Screenshots: $result"
+if ! xcodebuild test -quiet -project ios/Sprout.xcodeproj -scheme Sprout \
+  "${destinations[@]}" -resultBundlePath "$result"; then
+  # Without this, the output names the test that failed but not what went wrong.
+  xcrun xcresulttool get test-results summary --path "$result" |
+    jq -r '.testFailures[]? | "\(.testName): \(.failureText)"' || true
+  exit 1
+fi
+echo "The app tests passed on: $(printf '%s, ' "$@" | sed 's/, $//'). Screenshots: $result"

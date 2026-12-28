@@ -1,61 +1,160 @@
-# Taps through the app on GitHub's Macs, only where the `test-app` label asks for it, because Mac
-# time uses up GitHub's free minutes about ten times faster. It runs:
-# - once when a pull request opens that closes an issue with the label
-# - when Laurel adds the label to a pull request, also to run it again after a change
+# Taps through the app on every pull request that changes it, and shows its screens in a comment.
+# None of this is a required check, so merging never waits for it.
+#
+# Each iPhone gets a Mac of its own: two simulators at once made one of GitHub's Macs very slow.
+# The Macs are free only while the repository is public.
 name: Test app
 
 on:
   pull_request:
-    types: [opened, labeled]
 
 # No access by default. The jobs below ask for what they need.
 permissions: {}
 
 concurrency:
-  group: test-app-${{ github.ref }}-${{ github.event.label.name }}
+  group: test-app-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # A quick Linux job, so that a pull request that doesn't need the tests never starts a Mac.
-  wanted:
-    if: >-
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      (github.event.action == 'opened' ||
-      (github.actor == 'laurelcrelia' && github.event.label.name == 'test-app'))
+  # A quick Linux job, so that a pull request that leaves the app alone never starts a Mac.
+  changes:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
-      issues: read
-    outputs:
-      run: ${{ steps.label.outputs.run }}
-    steps:
-      - id: label
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ACTION: ${{ github.event.action }}
-        run: |
-          run=false
-          if [ "$ACTION" = labeled ]; then
-            run=true
-          else
-            # Same wording as in board.yml.
-            issues=$(jq -r '(.pull_request.body // "") | [scan("\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\\s+#([0-9]+)\\b"; "i")[0]] | unique | .[]' "$GITHUB_EVENT_PATH")
-            for issue in $issues; do
-              labels=$(gh api "repos/$GITHUB_REPOSITORY/issues/$issue" --jq '.labels[].name')
-              if grep -qx test-app <<< "$labels"; then run=true; fi
-            done
-          fi
-          echo "run=$run" >> "$GITHUB_OUTPUT"
-
-  test-app:
-    needs: wanted
-    if: needs.wanted.outputs.run == 'true'
-    runs-on: xcode-27
-    timeout-minutes: 20
-    permissions:
       contents: read
+    outputs:
+      app: ${{ steps.diff.outputs.app }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: ios/Scripts/test-app.sh
+          fetch-depth: 2 # the pull request merged into main, and main itself to compare with
+      - id: diff
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- ios shared .github/workflows/test-app.yml; then
+            echo "app=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "app=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  test:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    name: ${{ matrix.phone }}
+    strategy:
+      fail-fast: false
+      matrix:
+        phone: [iPhone 15, iPhone 13 mini]
+    runs-on: xcode-27
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      PHONE: ${{ matrix.phone }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ios/Scripts/test-app.sh "$PHONE"
+      # Named after the order they were taken in and what they show, such as "01-Start-screen.png".
+      - name: Collect the screenshots
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p "screenshots/$PHONE"
+          xcrun xcresulttool export attachments --path ios/build/app-tests.xcresult --output-path exported
+          jq -r '[.[].attachments[] | select(.exportedFileName | endswith(".png"))] | sort_by(.timestamp) | to_entries[] |
+            [.value.exportedFileName, (.key + 101 | tostring | .[1:]) + "-" +
+              (.value.suggestedHumanReadableName | sub("_[0-9]+_[0-9A-F-]+\\.png$"; "") | gsub("[^A-Za-z0-9]+"; "-")) + ".png"] | @tsv
+            ' exported/manifest.json |
+            while IFS=$'\t' read -r file name; do cp "exported/$file" "screenshots/$PHONE/$name"; done
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots ${{ matrix.phone }}
+          path: screenshots
+          retention-days: 1
+
+  # Separate because this job may write to the repository. It runs no code from the pull request,
+  # only the steps below. Pull requests from forks and from Dependabot are never allowed to write.
+  comment:
+    needs: test
+    if: >-
+      !cancelled() && needs.test.result != 'skipped' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # store the pictures
+      pull-requests: write # comment
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      RESULT: ${{ needs.test.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: screenshots *
+          path: screenshots
+          merge-multiple: true
+
+      # GitHub's own image upload does not accept the token that workflows get. So the pictures go to
+      # refs/previews/, which is outside the branches and never part of the code. Each pull request
+      # has one set there, and a new one replaces it.
+      - name: Store the pictures
+        id: store
+        run: |
+          mkdir -p screenshots && cd screenshots
+          # The names end up in the comment, so only plain ones are let through.
+          find . -type f -regextype posix-extended ! -regex '\./iPhone [A-Za-z0-9 ]+/[0-9]{2}-[A-Za-z0-9-]+\.png' -delete
+          if [ -z "$(find . -type f)" ]; then exit 0; fi
+          git init -q
+          git add .
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Screenshots for #$PR"
+          gh auth setup-git
+          git push -q --force "https://github.com/$GITHUB_REPOSITORY" "HEAD:refs/previews/$PR"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Comment on the pull request
+        env:
+          COMMIT: ${{ steps.store.outputs.commit }}
+        run: |
+          marker='<!-- app-preview -->'
+          {
+            echo "$marker"
+            echo "### How the app looks"
+            echo
+            if [ "$RESULT" = success ]; then
+              echo "The app tests passed on both iPhones."
+            else
+              echo "**The app tests failed.** [See what went wrong]($RUN_URL)."
+            fi
+            if [ -n "$COMMIT" ]; then
+              open=' open'
+              for phone in "iPhone 15" "iPhone 13 mini"; do
+                [ -d "screenshots/$phone" ] || continue
+                titles='|' line='|' pictures='|'
+                for file in "screenshots/$phone"/*.png; do
+                  name=$(basename "$file" .png)
+                  title=${name#*-}
+                  url="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$COMMIT/${phone// /%20}/$name.png"
+                  titles+=" ${title//-/ } |"
+                  line+=" --- |"
+                  pictures+=" <a href=\"$url\"><img width=\"150\" alt=\"${title//-/ }\" src=\"$url\"></a> |"
+                done
+                printf '\n<details%s><summary>%s</summary>\n\n%s\n%s\n%s\n\n</details>\n' "$open" "$phone" "$titles" "$line" "$pictures"
+                open=''
+              done
+              echo
+              echo "Shown with example questions."
+            fi
+          } > comment.md
+          comment=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --jq "
+            [.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id] | first // empty")
+          if [ -n "$comment" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment" --silent -F body=@comment.md
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --silent -F body=@comment.md
+          fi

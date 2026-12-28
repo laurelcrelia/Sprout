@@ -7,7 +7,7 @@ An iPhone app that makes learning general knowledge fun: history, geography, cul
 | Folder | What it is | Check it |
 |---|---|---|
 | `ios/Sprout` | The app's screens | On a Mac: `xcodebuild build -quiet -project ios/Sprout.xcodeproj -scheme Sprout -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO` |
-| `ios/SproutUITests` | Taps through the app like a player, on an iPhone 15 and an iPhone 13 mini | On a Mac: `ios/Scripts/test-app.sh`. On GitHub, only where the `test-app` label is on the issue or the pull request |
+| `ios/SproutUITests` | Taps through the app like a player, on an iPhone 15 and an iPhone 13 mini | On a Mac: `ios/Scripts/test-app.sh`. On GitHub, by itself on every pull request that changes the app, with the screenshots in a comment |
 | `ios/SproutKit` | Content and quiz rules, no screens | `swift test --package-path ios/SproutKit` |
 | `server` | Sends questions to the app | `cd server`, then `npm ci`, `npm run check` and `npm test` |
 | `shared` | An example of what the server sends, tested on both sides | |
@@ -49,7 +49,7 @@ Rules that keep it that way:
 - One issue per pull request. Suggest unrelated improvements as new issues.
 - One pull request per issue. Fix problems found in an open pull request from Claude on that pull request's own branch, even if another Claude run or session opened it. Laurel has agreed to this. Don't open a replacement. Fetch the branch first and never force-push.
 - New or changed rules need tests. Never skip or weaken a test to make it pass.
-- Add the `test-app` label only when Laurel asks, and never run the app tests on every pull request: Mac time uses up GitHub's free minutes.
+- A new screen, or a new state of one, needs a `check` in `ios/SproutUITests`, so Laurel sees it in the pull request.
 - SwiftUI only builds on a Mac. If you are running on Linux, say in the pull request that the app itself was not built.
 - Every question needs an explanation and a source someone can check. Never invent a source. The exception is practice questions from Open Trivia Database, which have neither: credit the database and its licence (CC BY-SA 4.0) wherever they are shown.
 

@@ -1,5 +1,5 @@
-# Builds the iPhone app when a pull request changes it. Mac time uses up GitHub's free minutes
-# about ten times faster, so a quick Linux job first looks at whether the app changed.
+# Builds the iPhone app when a pull request changes it. Only a few Macs run at the same time, so a
+# quick Linux job first looks at whether the app changed. test-app.yml taps through the app.
 #
 # Do not replace that job with a `paths:` filter. "build" is meant to be a required check: a
 # filtered workflow never reports, which blocks the merge, while a skipped job counts as passed.

@@ -23,7 +23,7 @@ These tests tap through a daily round and practice on an iPhone 15 and an iPhone
 
   The screenshots are in `ios/build/app-tests.xcresult`, which opens in Xcode.
 
-- **On GitHub, from your phone:** add the `test-app` label to an issue, and its pull request is tested once when it opens. Or add the label to a pull request to test it now. To run it again, remove the label from the pull request and add it back. Each run uses some of GitHub's free Mac minutes.
+- **On GitHub:** nothing to do. Every pull request that changes the app is tested, and a comment on it shows the screenshots. New commits update that comment. You can merge without waiting for it.
 
 ## Test the rules and the server
 
