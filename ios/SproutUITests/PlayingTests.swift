@@ -6,6 +6,13 @@ final class PlayingTests: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// Shows where a test stopped, in Xcode and on the pull request.
+    @MainActor
+    override func tearDown() async throws {
+        guard let testRun, testRun.totalFailureCount > 0 else { return }
+        keepScreenshot(XCUIScreen.main.screenshot(), "Where it failed")
+    }
+
     @MainActor
     func testDailyRound() throws {
         let app = try launch()
@@ -92,11 +99,17 @@ final class PlayingTests: XCTestCase {
     /// Keeps a screenshot, and fails if something has no label for VoiceOver.
     @MainActor
     private func check(_ app: XCUIApplication, _ name: String) throws {
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = name
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
+        keepScreenshot(app.screenshot(), name)
         try app.performAccessibilityAudit(for: .sufficientElementDescription)
+    }
+
+    /// The name becomes the caption on the pull request.
+    @MainActor
+    private func keepScreenshot(_ screenshot: XCUIScreenshot, _ name: String) {
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     @MainActor
@@ -107,7 +120,8 @@ final class PlayingTests: XCTestCase {
 
     @MainActor
     private func expect(_ element: XCUIElement, line: UInt = #line) {
-        XCTAssertTrue(element.waitForExistence(timeout: 10), "Not on the screen: \(element)", line: line)
+        // Waiting takes a second even for something that is already there, so look first.
+        XCTAssertTrue(element.exists || element.waitForExistence(timeout: 10), "Not on the screen: \(element)", line: line)
     }
 
     @MainActor
