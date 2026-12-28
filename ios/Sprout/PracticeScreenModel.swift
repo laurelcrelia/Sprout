@@ -1,5 +1,6 @@
 import Content
 import Observation
+import OSLog
 import PlayerProgress
 import QuizRules
 
@@ -150,7 +151,15 @@ final class PracticeScreenModel {
     }
 
     func answer(correctly isCorrect: Bool) {
+        guard let question = play.current, play.currentResult == nil else { return }
         play.answerCurrent(correctly: isCorrect)
+        // Saved for the profile. Which answer counts is decided there: the latest to each question.
+        do {
+            try progress.save(
+                PracticeAnswer(questionID: question.id, topic: question.topic, isCorrect: isCorrect))
+        } catch {
+            Logger().error("Couldn't save practice answer: \(error)")
+        }
     }
 
     func moveOn() async {

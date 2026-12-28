@@ -62,7 +62,7 @@ final class RoundScreenModel {
         }
     }
 
-    /// Starts over. The first result stays as it is.
+    /// Starts over. The day keeps its first result, and the profile counts the new answers.
     func playAgain() async {
         isReplay = true
         await load()
@@ -82,7 +82,16 @@ final class RoundScreenModel {
         guard case .playing(var play) = state, let question = play.current else { return }
         play.answerCurrent(correctly: isCorrect)
         state = .playing(play)
-        guard !isReplay else { return }
+        guard !isReplay else {
+            // Counts in the profile only. The day keeps its first result.
+            do {
+                try progress.save(
+                    PracticeAnswer(questionID: question.id, topic: question.topic, isCorrect: isCorrect))
+            } catch {
+                Logger().error("Couldn't save replayed answer: \(error)")
+            }
+            return
+        }
 
         var record = savedRecord ?? newRecord(for: play.round)
         record.add(questionID: question.id, isCorrect: isCorrect, topic: question.topic)
