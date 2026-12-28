@@ -1,5 +1,6 @@
 # Taps through the app on every pull request that changes it, and shows its screens in a comment.
-# None of this is a required check, so merging never waits for it.
+# None of this is a required check, so merging never waits for it. The `skip-app-test` label on a
+# pull request skips it, and stops a run that has already started. Removing the label starts a run.
 #
 # Each iPhone gets a Mac of its own: two simulators at once made one of GitHub's Macs very slow.
 # The Macs are free only while the repository is public.
@@ -7,17 +8,22 @@ name: Test app
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 # No access by default. The jobs below ask for what they need.
 permissions: {}
 
+# A new run stops the one before it. Other labels get a group of their own, so they stop nothing.
 concurrency:
-  group: test-app-${{ github.ref }}
+  group: test-app-${{ github.ref }}-${{ github.event.label && github.event.label.name != 'skip-app-test' && github.run_id || 'main' }}
   cancel-in-progress: true
 
 jobs:
   # A quick Linux job, so that a pull request that leaves the app alone never starts a Mac.
   changes:
+    if: >-
+      !contains(github.event.pull_request.labels.*.name, 'skip-app-test') &&
+      (!github.event.label || github.event.label.name == 'skip-app-test')
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:

@@ -49,7 +49,7 @@ Rules that keep it that way:
 - One issue per pull request. Suggest unrelated improvements as new issues.
 - One pull request per issue. Fix problems found in an open pull request from Claude on that pull request's own branch, even if another Claude run or session opened it. Laurel has agreed to this. Don't open a replacement. Fetch the branch first and never force-push.
 - New or changed rules need tests. Never skip or weaken a test to make it pass.
-- A new screen, or a new state of one, needs a `check` in `ios/SproutUITests`, so Laurel sees it in the pull request.
+- A new screen, or a new state of one, needs a `check` in `ios/SproutUITests`, so Laurel sees it in the pull request. Leave the `skip-app-test` label, which skips those tests, to Laurel.
 - SwiftUI only builds on a Mac. If you are running on Linux, say in the pull request that the app itself was not built.
 - Every question needs an explanation and a source someone can check. Never invent a source. The exception is practice questions from Open Trivia Database, which have neither: credit the database and its licence (CC BY-SA 4.0) wherever they are shown.
 

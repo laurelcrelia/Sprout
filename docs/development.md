@@ -23,7 +23,7 @@ These tests tap through a daily round and practice on an iPhone 15 and an iPhone
 
   The screenshots are in `ios/build/app-tests.xcresult`, which opens in Xcode.
 
-- **On GitHub:** nothing to do. Every pull request that changes the app is tested, and a comment on it shows the screenshots. New commits update that comment. You can merge without waiting for it.
+- **On GitHub:** nothing to do. Every pull request that changes the app is tested, and a comment on it shows the screenshots. New commits update that comment. You can merge without waiting for it. To skip it for a small change, add the `skip-app-test` label to the pull request. That also stops a run that has already started, and removing the label starts a new one.
 
 ## Test the rules and the server
 
