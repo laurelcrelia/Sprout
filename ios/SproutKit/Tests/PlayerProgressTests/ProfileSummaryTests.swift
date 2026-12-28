@@ -151,3 +151,64 @@ struct PracticeCountingTests {
         #expect(!files.contains { $0.hasPrefix("progress-unreadable") })
     }
 }
+
+struct ProfileViewTests {
+    private func at(_ s: Double) -> Date { Date(timeIntervalSince1970: s) }
+
+    private func daily(_ answers: [(String, Bool, String)]) -> RoundRecord {
+        var r = RoundRecord(day: Day(rawValue: "2026-01-01"), questionCount: answers.count)
+        for a in answers { r.add(questionID: a.0, isCorrect: a.1, topic: a.2, at: at(0)) }
+        return r
+    }
+
+    private func practised(_ id: String, _ ok: Bool, _ topic: String, at seconds: Double = 0) -> PracticeAnswer {
+        PracticeAnswer(questionID: id, topic: topic, isCorrect: ok, answeredAt: at(seconds))
+    }
+
+    /// Two daily questions (one replayed, one met again in practice) and two ready-made practice ones.
+    private var records: [RoundRecord] { [daily([("a", false, "history"), ("b", true, "art")])] }
+    private var practice: [PracticeAnswer] {
+        [
+            practised("a", true, "history", at: 1),  // daily question, replayed
+            practised("b", false, "art", at: 2),  // daily question, came back in practice
+            practised("practice-1", true, "nature", at: 3),
+            practised("practice-2", false, "nature", at: 4),
+        ]
+    }
+
+    @Test func dailyCountsOnlyDailyQuestionsByTheirLatestAnswer() {
+        let p = ProfileSummary(records: records, practice: practice, view: .daily)
+        #expect(p.answered == 2 && p.correct == 1)
+        let t = TopicSummary(records: records, practice: practice, view: .daily)
+        #expect(t.topics.map(\.topic).sorted() == ["art", "history"])
+    }
+
+    @Test func practiceCountsOnlyReadyMadeQuestionsAndHasNoRounds() {
+        let p = ProfileSummary(records: records, practice: practice, view: .practice)
+        #expect(p.answered == 2 && p.correct == 1 && p.finishedRounds == 0)
+        let t = TopicSummary(records: records, practice: practice, view: .practice)
+        #expect(t.topics.map(\.topic) == ["science and nature"] && t.topics[0].answered == 2)
+    }
+
+    @Test func dailyAndPracticeAddUpToAll() {
+        let all = ProfileSummary(records: records, practice: practice)
+        let daily = ProfileSummary(records: records, practice: practice, view: .daily)
+        let practiced = ProfileSummary(records: records, practice: practice, view: .practice)
+        #expect(all.answered == daily.answered + practiced.answered)
+        #expect(all.correct == daily.correct + practiced.correct)
+        #expect(all == ProfileSummary(records: records, practice: practice, view: .all))
+    }
+
+    @Test func anEmptyViewHasNotPlayed() {
+        #expect(!ProfileSummary(records: records, view: .practice).hasPlayed)
+        #expect(TopicSummary(records: records, view: .practice).topics.isEmpty)
+        let onlyPractice = [practised("practice-1", true, "art")]
+        #expect(!ProfileSummary(records: [], practice: onlyPractice, view: .daily).hasPlayed)
+    }
+
+    @Test func finishedRoundsShowInAllAndDaily() {
+        let finished = [daily([("a", true, "history")])]
+        #expect(ProfileSummary(records: finished, view: .all).finishedRounds == 1)
+        #expect(ProfileSummary(records: finished, view: .daily).finishedRounds == 1)
+    }
+}

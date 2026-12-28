@@ -52,7 +52,7 @@ struct HomeScreen: View {
                 }
                 Section {
                     NavigationLink {
-                        ProfileScreen(profile: model.profile, topics: model.topics)
+                        ProfileScreen(model: model)
                     } label: {
                         Label("Your profile", systemImage: "person.crop.circle")
                     }

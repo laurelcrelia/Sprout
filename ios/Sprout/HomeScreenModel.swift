@@ -7,8 +7,8 @@ import PlayerProgress
 @MainActor @Observable
 final class HomeScreenModel {
     private(set) var overview: RoundOverview
-    private(set) var profile = ProfileSummary(records: [])
-    private(set) var topics = TopicSummary(records: [])
+    private var records: [RoundRecord] = []
+    private var practiceAnswers: [PracticeAnswer] = []
     private(set) var isLoading = false
     private(set) var couldNotLoad = false
     private var days: [Day] = []
@@ -43,21 +43,27 @@ final class HomeScreenModel {
 
     /// Picks up what the player has just answered.
     func showProgress() {
-        var records: [RoundRecord] = []
+        records = []
         do {
             records = try progress.records()
         } catch {
             Logger().error("Couldn't read progress: \(error)")
         }
         overview = RoundOverview(days: days, records: records, today: Day(.now))
-        var practice: [PracticeAnswer] = []
+        practiceAnswers = []
         do {
-            practice = try progress.practiceAnswers()
+            practiceAnswers = try progress.practiceAnswers()
         } catch {
             Logger().error("Couldn't read practice answers: \(error)")
         }
-        profile = ProfileSummary(records: records, practice: practice)
-        topics = TopicSummary(records: records, practice: practice)
+    }
+
+    func profile(for view: ProfileView) -> ProfileSummary {
+        ProfileSummary(records: records, practice: practiceAnswers, view: view)
+    }
+
+    func topics(for view: ProfileView) -> TopicSummary {
+        TopicSummary(records: records, practice: practiceAnswers, view: view)
     }
 
     func round(for day: Day) -> RoundScreenModel {

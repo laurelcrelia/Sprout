@@ -4,13 +4,14 @@ import SwiftUI
 /// How the player does in each topic of daily rounds and practice together, as sections of the profile list.
 struct TopicsSection: View {
     let summary: TopicSummary
+    var emptyText = "Play a daily round or practise and your topics will show up here."
 
     var body: some View {
         Section("Topics") {
             if summary.topics.isEmpty {
                 Text(
                     summary.unknownTopicCount == 0
-                        ? "Play a daily round or practise and your topics will show up here."
+                        ? emptyText
                         : "Your topics will show up here from your next answer. Earlier answers aren't counted, because the topic wasn't saved then."
                 )
                 .foregroundStyle(.secondary)
