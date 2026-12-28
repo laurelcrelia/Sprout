@@ -15,7 +15,7 @@ fi
 # start. The simulator reads the list from this file, which Apple does not document: if it ever stops
 # working, the tests only get slower.
 unused_services=(
-  PosterBoard chronod apsd mobileassetd MobileAsset.ManifestStorageService assetsubscriptiond
+  PosterBoard chronod apsd diagnosticd mobileassetd MobileAsset.ManifestStorageService assetsubscriptiond
   assistantd assistant_service assistant_cdmd siriactionsd siriknowledged siriinferenced
   sirittsd corespeechd siri.context.service searchd spotlightknowledged
   spotlightknowledged.updater corespotlightservice suggestd parsecd parsec-fbf
