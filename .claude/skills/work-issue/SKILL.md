@@ -12,7 +12,7 @@ description: Take a Sprout GitHub issue from description to a pull request ready
 5. **Build** the smallest change that meets every "Done when" item. Write tests for rules as you go.
 6. **Check** with the build and test commands in `CLAUDE.md`. While fixing a failure, re-run only the tests that failed and read only the failing part of the output. If a screen or its wording changes, update the app tests in `ios/SproutUITests` to match, but keep them few: one player's path per feature. If the issue has the `test-app` label, make sure that path covers what the issue adds. Note what you could not run.
 7. **Review your own diff** against the issue, the architecture rules and the list below. Remove anything the issue did not ask for.
-8. **Open a pull request** using `.github/pull_request_template.md`, with `Closes #<issue number>` in the body. One or two short lines per heading; leave out a heading with nothing to say, and anything the diff or the issue already shows. If you cannot open one from where you are running, push the branch and give Laurel a link that opens it prefilled.
+8. **Open a pull request.** First write its whole description to `pr-description.md` in the main folder, which git ignores: the headings of `.github/pull_request_template.md`, filled in, with `Closes #<issue number>` at the top. Then run `gh pr create --title "<title>" --body-file pr-description.md` from there, exactly in that form. One or two short lines per heading; leave out a heading with nothing to say, and anything the diff or the issue already shows. If you cannot open one from where you are running, push the branch and give Laurel a link that opens it prefilled.
 9. **Stop there.** Laurel reviews and merges.
 
 ## Before you open the pull request
