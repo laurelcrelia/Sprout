@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [plain, novideo, noanim]
+        variant: [buildfirst, bootfirst]
         n: [1, 2]
     runs-on: xcode-27
     timeout-minutes: 20
@@ -20,25 +20,29 @@ jobs:
       - name: Variant
         env:
           V: ${{ matrix.variant }}
+          n: ${{ matrix.n }}
         run: |
           S=ios/Sprout.xcodeproj/xcshareddata/xcschemes/Sprout.xcscheme
-          if [ "$V" != plain ]; then
+          if [ -n "$V" ]; then
             perl -0pi -e 's/<TestAction\n/<TestAction\n      preferredScreenCaptureFormat = "screenshots"\n/' $S
           fi
-          if [ "$V" = noanim ]; then
+          if [ "$n" = 2 ]; then
             perl -0pi -e 's/import SwiftUI|import PlayerProgress/import PlayerProgress\nimport UIKit/; s/(else \{ return nil \})/$1\n        UIView.setAnimationsEnabled(false)/' ios/Sprout/AppTestSetup.swift
           fi
           git diff
           sysctl -n hw.ncpu machdep.cpu.brand_string
-      - name: Boot started
+      - name: Build first
+        if: matrix.variant == 'buildfirst'
+        run: xcodebuild build-for-testing -quiet -project ios/Sprout.xcodeproj -scheme Sprout -destination 'generic/platform=iOS Simulator' ARCHS=arm64
+      - name: Boot
         run: |
           id=$(xcrun simctl create "Sprout tests iPhone 15" "iPhone 15")
           echo "ID=$id" >> "$GITHUB_ENV"
-          nohup xcrun simctl boot "$id" > /dev/null 2>&1 &
-      - name: Build
-        run: xcodebuild build-for-testing -quiet -project ios/Sprout.xcodeproj -scheme Sprout -destination "id=$ID"
-      - name: Wait for boot
-        run: xcrun simctl bootstatus "$ID"
+          xcrun simctl bootstatus "$id" -b
+          uptime; vm_stat | head -8; sysctl vm.swapusage
+      - name: Build after
+        if: matrix.variant == 'bootfirst'
+        run: xcodebuild build-for-testing -quiet -project ios/Sprout.xcodeproj -scheme Sprout -destination 'generic/platform=iOS Simulator' ARCHS=arm64
       - name: Test
         run: xcodebuild test-without-building -project ios/Sprout.xcodeproj -scheme Sprout -destination "id=$ID" -resultBundlePath r.xcresult 2>&1 | grep -E "^ *t = |Test Case|error:|passed|failed"
       - name: Export
