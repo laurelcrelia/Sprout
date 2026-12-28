@@ -19,10 +19,10 @@ public struct TopicSummary: Equatable, Sendable {
     public let unknownTopicCount: Int
 
     /// Each question counts once, by its latest answer, whether it was in a daily round or practice.
-    public init(records: [RoundRecord], practice: [PracticeAnswer] = []) {
+    public init(records: [RoundRecord], practice: [PracticeAnswer] = [], view: ProfileView = .all) {
         var counts: [String: (answered: Int, correct: Int)] = [:]
         var unknown = 0
-        for answer in CountedAnswers.merge(records: records, practice: practice) {
+        for answer in CountedAnswers.merge(records: records, practice: practice, view: view) {
             guard let name = answer.topic else {
                 unknown += 1
                 continue

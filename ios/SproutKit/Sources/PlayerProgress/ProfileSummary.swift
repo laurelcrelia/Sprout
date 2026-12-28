@@ -10,9 +10,11 @@ public struct ProfileSummary: Equatable, Sendable {
 
     /// Each question counts once, by its latest answer, also when a daily round is played again
     /// or its question comes back in practice.
-    public init(records: [RoundRecord], practice: [PracticeAnswer] = []) {
-        finishedRounds = records.count(where: \.isFinished)
-        let items = CountedAnswers.merge(records: records, practice: practice)
+    /// `view` picks all questions, only those from daily rounds, or only ready-made practice ones.
+    /// Practice has no rounds, so its `finishedRounds` is 0.
+    public init(records: [RoundRecord], practice: [PracticeAnswer] = [], view: ProfileView = .all) {
+        finishedRounds = view == .practice ? 0 : records.count(where: \.isFinished)
+        let items = CountedAnswers.merge(records: records, practice: practice, view: view)
         answered = items.count
         correct = items.count(where: \.isCorrect)
     }

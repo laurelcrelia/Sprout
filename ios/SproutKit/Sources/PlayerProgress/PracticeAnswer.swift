@@ -16,7 +16,24 @@ public struct PracticeAnswer: Codable, Equatable, Sendable {
     }
 }
 
-/// The answers that count in the profile: daily rounds and practice together.
+/// Which questions the profile counts. A question belongs to Daily or Practice by its kind, not by
+/// where it was answered: ready-made practice questions have an ID starting with `practice-`, and
+/// every other question comes from a daily round. So no question is counted in both.
+public enum ProfileView: String, CaseIterable, Identifiable, Sendable {
+    case all, daily, practice
+
+    public var id: String { rawValue }
+
+    func includes(questionID: String) -> Bool {
+        switch self {
+        case .all: true
+        case .daily: !questionID.hasPrefix("practice-")
+        case .practice: questionID.hasPrefix("practice-")
+        }
+    }
+}
+
+/// The answers that count in the profile.
 enum CountedAnswers {
     struct Item {
         let topic: String?
@@ -25,9 +42,10 @@ enum CountedAnswers {
 
     /// Each question counts once, by its latest answer, wherever it was given. So playing again
     /// can raise the score, and getting a question wrong later lowers it.
-    static func merge(records: [RoundRecord], practice: [PracticeAnswer]) -> [Item] {
+    static func merge(records: [RoundRecord], practice: [PracticeAnswer], view: ProfileView = .all) -> [Item] {
         var latest: [String: (item: Item, answeredAt: Date)] = [:]
         func count(_ id: String, _ item: Item, at date: Date) {
+            guard view.includes(questionID: id) else { return }
             if let known = latest[id], known.answeredAt > date { return }
             latest[id] = (item, date)
         }
