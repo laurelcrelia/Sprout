@@ -27,7 +27,7 @@ struct ProfileSummaryTests {
         #expect(s.hasPlayed)
     }
 
-    @Test func replaysDoNotCount() {
+    @Test func aDayKeepsItsFirstResult() {
         var r = record("2026-01-01", count: 1, answers: [false])
         r.add(questionID: "2026-01-01-0", isCorrect: true)
         #expect(ProfileSummary(records: [r]).correct == 0)
@@ -37,7 +37,7 @@ struct ProfileSummaryTests {
 struct PracticeCountingTests {
     private func daily(_ answers: [(String, Bool, String)]) -> RoundRecord {
         var r = RoundRecord(day: Day(rawValue: "2026-01-01"), questionCount: answers.count)
-        for a in answers { r.add(questionID: a.0, isCorrect: a.1, topic: a.2) }
+        for a in answers { r.add(questionID: a.0, isCorrect: a.1, topic: a.2, at: Date(timeIntervalSince1970: 0)) }
         return r
     }
 
@@ -67,18 +67,32 @@ struct PracticeCountingTests {
         #expect(profile.finishedRounds == 0)
     }
 
-    @Test func onlyTheFirstPracticeAnswerCounts() {
+    @Test func theLatestPracticeAnswerCounts() {
         let practice = [practised("p", true, "art", at: 2), practised("p", false, "art", at: 1)]
+        let profile = ProfileSummary(records: [], practice: practice)
+        #expect(profile.answered == 1 && profile.correct == 1)
+    }
+
+    @Test func aLaterWrongAnswerLowersTheScore() {
+        let practice = [practised("p", true, "art", at: 1), practised("p", false, "art", at: 2)]
         let profile = ProfileSummary(records: [], practice: practice)
         #expect(profile.answered == 1 && profile.correct == 0)
     }
 
-    @Test func aDailyQuestionComingBackInPracticeDoesNotCountTwice() {
+    @Test func answeringADailyQuestionAgainReplacesItsAnswerInTheProfileOnly() {
         let records = [daily([("a", false, "history")])]
-        let practice = [practised("a", true, "history")]
-        let profile = ProfileSummary(records: records, practice: practice)
-        #expect(profile.answered == 1 && profile.correct == 0)
-        #expect(TopicSummary(records: records, practice: practice).topics[0].answered == 1)
+        let again = [practised("a", true, "history", at: 1)]
+        let profile = ProfileSummary(records: records, practice: again)
+        #expect(profile.answered == 1 && profile.correct == 1)
+        let topic = TopicSummary(records: records, practice: again).topics[0]
+        #expect(topic.answered == 1 && topic.correct == 1)
+        #expect(records[0].correctCount == 0)
+    }
+
+    @Test func aDailyAnswerGivenLaterReplacesAnEarlierOne() {
+        let practice = [practised("a", false, "history", at: -1)]
+        let profile = ProfileSummary(records: [daily([("a", true, "history")])], practice: practice)
+        #expect(profile.answered == 1 && profile.correct == 1)
     }
 
     @Test func natureAndScienceAndNatureAreOneTopic() {

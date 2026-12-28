@@ -8,12 +8,18 @@ struct ProfileScreen: View {
 
     var body: some View {
         List {
-            Section("Daily rounds and practice") {
+            Section {
                 if profile.hasPlayed {
                     LabeledContent("Questions right", value: "\(profile.correct) of \(profile.answered)")
                 } else {
                     Text("Play a daily round or practise and your score will show up here.")
                         .foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("Daily rounds and practice")
+            } footer: {
+                if profile.hasPlayed {
+                    Text("Each question counts once, by your latest answer. Play again to improve your score.")
                 }
             }
             Section("Daily rounds only") {

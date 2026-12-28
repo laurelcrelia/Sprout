@@ -18,7 +18,7 @@ public struct TopicSummary: Equatable, Sendable {
     /// Answers saved before topics were kept. They are left out of `topics`.
     public let unknownTopicCount: Int
 
-    /// Each question counts once, by its first answer, whether it was in a daily round or practice.
+    /// Each question counts once, by its latest answer, whether it was in a daily round or practice.
     public init(records: [RoundRecord], practice: [PracticeAnswer] = []) {
         var counts: [String: (answered: Int, correct: Int)] = [:]
         var unknown = 0

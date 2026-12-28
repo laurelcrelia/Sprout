@@ -1,6 +1,6 @@
 import Foundation
 
-/// One answer given in practice. Saved on the phone, one per line, so saving never rewrites the others.
+/// One answer given in practice or when playing a daily round again. Saved on the phone, one per line, so saving never rewrites the others.
 /// Only add optional properties, so that older progress stays readable.
 public struct PracticeAnswer: Codable, Equatable, Sendable {
     public let questionID: String
@@ -23,19 +23,21 @@ enum CountedAnswers {
         let isCorrect: Bool
     }
 
-    /// Only the first answer to each question counts. A question answered in a daily round
-    /// never counts again from practice, and a question practised twice counts once.
+    /// Each question counts once, by its latest answer, wherever it was given. So playing again
+    /// can raise the score, and getting a question wrong later lowers it.
     static func merge(records: [RoundRecord], practice: [PracticeAnswer]) -> [Item] {
-        var seen = Set<String>()
-        var items: [Item] = []
-        for answer in records.flatMap(\.answers) where seen.insert(answer.questionID).inserted {
-            items.append(Item(topic: answer.topic, isCorrect: answer.isCorrect))
+        var latest: [String: (item: Item, answeredAt: Date)] = [:]
+        func count(_ id: String, _ item: Item, at date: Date) {
+            if let known = latest[id], known.answeredAt > date { return }
+            latest[id] = (item, date)
         }
-        for answer in practice.sorted(by: { $0.answeredAt < $1.answeredAt })
-        where seen.insert(answer.questionID).inserted {
-            items.append(Item(topic: answer.topic, isCorrect: answer.isCorrect))
+        for answer in records.flatMap(\.answers) {
+            count(answer.questionID, Item(topic: answer.topic, isCorrect: answer.isCorrect), at: answer.answeredAt)
         }
-        return items
+        for answer in practice {
+            count(answer.questionID, Item(topic: answer.topic, isCorrect: answer.isCorrect), at: answer.answeredAt)
+        }
+        return latest.values.map(\.item)
     }
 
     /// Practice calls the database's "Science & Nature" "nature", and the daily round calls it

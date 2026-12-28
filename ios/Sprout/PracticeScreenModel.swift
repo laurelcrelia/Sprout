@@ -153,7 +153,7 @@ final class PracticeScreenModel {
     func answer(correctly isCorrect: Bool) {
         guard let question = play.current, play.currentResult == nil else { return }
         play.answerCurrent(correctly: isCorrect)
-        // Saved for the profile. Which answer counts is decided there: the first to each question.
+        // Saved for the profile. Which answer counts is decided there: the latest to each question.
         do {
             try progress.save(
                 PracticeAnswer(questionID: question.id, topic: question.topic, isCorrect: isCorrect))

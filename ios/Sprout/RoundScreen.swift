@@ -104,7 +104,7 @@ private struct ResultView: View {
                     .multilineTextAlignment(.center)
                 VStack(spacing: 4) {
                     if let first = model.firstResult, first.score != record.score {
-                        Text("Your first result was \(first.score), and it stays.")
+                        Text("Your first result was \(first.score), and it stays for this day. Your profile counts your latest answers.")
                     }
                     Text(record.day == Day(.now) ? "The next round comes tomorrow." : "This round is done.")
                 }
