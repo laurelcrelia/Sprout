@@ -50,8 +50,14 @@ final class HomeScreenModel {
             Logger().error("Couldn't read progress: \(error)")
         }
         overview = RoundOverview(days: days, records: records, today: Day(.now))
-        profile = ProfileSummary(records: records)
-        topics = TopicSummary(records: records)
+        var practice: [PracticeAnswer] = []
+        do {
+            practice = try progress.practiceAnswers()
+        } catch {
+            Logger().error("Couldn't read practice answers: \(error)")
+        }
+        profile = ProfileSummary(records: records, practice: practice)
+        topics = TopicSummary(records: records, practice: practice)
     }
 
     func round(for day: Day) -> RoundScreenModel {

@@ -1,4 +1,5 @@
 import Content
+import Foundation
 import Testing
 
 @testable import PlayerProgress
@@ -30,5 +31,109 @@ struct ProfileSummaryTests {
         var r = record("2026-01-01", count: 1, answers: [false])
         r.add(questionID: "2026-01-01-0", isCorrect: true)
         #expect(ProfileSummary(records: [r]).correct == 0)
+    }
+}
+
+struct PracticeCountingTests {
+    private func daily(_ answers: [(String, Bool, String)]) -> RoundRecord {
+        var r = RoundRecord(day: Day(rawValue: "2026-01-01"), questionCount: answers.count)
+        for a in answers { r.add(questionID: a.0, isCorrect: a.1, topic: a.2) }
+        return r
+    }
+
+    private func practised(_ id: String, _ ok: Bool, _ topic: String, at seconds: Double = 0) -> PracticeAnswer {
+        PracticeAnswer(
+            questionID: id, topic: topic, isCorrect: ok, answeredAt: Date(timeIntervalSince1970: seconds))
+    }
+
+    private func newFolder() -> URL {
+        URL.temporaryDirectory.appending(path: UUID().uuidString)
+    }
+
+    @Test func countsDailyAndPracticeTogether() {
+        let records = [daily([("a", true, "history"), ("b", false, "history")])]
+        let practice = [practised("p1", true, "history"), practised("p2", true, "geography")]
+        let profile = ProfileSummary(records: records, practice: practice)
+        #expect(profile.answered == 4 && profile.correct == 3)
+        #expect(profile.finishedRounds == 1)
+        let topics = TopicSummary(records: records, practice: practice)
+        #expect(topics.topics.first { $0.topic == "history" }?.answered == 3)
+        #expect(topics.topics.first { $0.topic == "geography" }?.correct == 1)
+    }
+
+    @Test func onlyPracticingStillShowsAScoreButNoRounds() {
+        let profile = ProfileSummary(records: [], practice: [practised("p", false, "art")])
+        #expect(profile.hasPlayed && profile.answered == 1 && profile.correct == 0)
+        #expect(profile.finishedRounds == 0)
+    }
+
+    @Test func onlyTheFirstPracticeAnswerCounts() {
+        let practice = [practised("p", true, "art", at: 2), practised("p", false, "art", at: 1)]
+        let profile = ProfileSummary(records: [], practice: practice)
+        #expect(profile.answered == 1 && profile.correct == 0)
+    }
+
+    @Test func aDailyQuestionComingBackInPracticeDoesNotCountTwice() {
+        let records = [daily([("a", false, "history")])]
+        let practice = [practised("a", true, "history")]
+        let profile = ProfileSummary(records: records, practice: practice)
+        #expect(profile.answered == 1 && profile.correct == 0)
+        #expect(TopicSummary(records: records, practice: practice).topics[0].answered == 1)
+    }
+
+    @Test func natureAndScienceAndNatureAreOneTopic() {
+        let records = [daily([("a", true, "science and nature")])]
+        let topics = TopicSummary(records: records, practice: [practised("p", false, "nature")])
+        #expect(topics.topics.count == 1)
+        #expect(topics.topics[0].topic == "science and nature")
+        #expect(topics.topics[0].answered == 2 && topics.topics[0].correct == 1)
+    }
+
+    @Test func practiceAnswersAreKeptAfterTheAppIsClosed() throws {
+        let folder = newFolder()
+        try FileProgressStore(folder: folder).save(practised("p1", true, "art", at: 1))
+        try FileProgressStore(folder: folder).save(practised("p2", false, "nature", at: 2))
+        let saved = try FileProgressStore(folder: folder).practiceAnswers()
+        #expect(saved.map(\.questionID) == ["p1", "p2"])
+        #expect(try FileProgressStore(folder: folder).records().isEmpty)
+    }
+
+    @Test func practiceNeverChangesDailyProgress() throws {
+        let folder = newFolder()
+        let store = FileProgressStore(folder: folder)
+        try store.save(daily([("a", true, "history")]))
+        let before = try Data(contentsOf: folder.appending(path: "progress.json"))
+        try store.save(practised("p", true, "art"))
+        #expect(try Data(contentsOf: folder.appending(path: "progress.json")) == before)
+    }
+
+    @Test func aCutOffLastLineDoesNotLoseTheOthers() throws {
+        let folder = newFolder()
+        let store = FileProgressStore(folder: folder)
+        try store.save(practised("p1", true, "art"))
+        let handle = try FileHandle(forWritingTo: folder.appending(path: "practice-answers.jsonl"))
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data("cut off".utf8))
+        try handle.close()
+        try store.save(practised("p2", true, "art"))
+        #expect(try store.practiceAnswers().map(\.questionID) == ["p1", "p2"])
+    }
+
+    /// A progress.json saved by the version before practice was counted.
+    @Test func progressSavedBeforePracticeWasCountedStaysAsItIs() throws {
+        let folder = newFolder()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let json = """
+            {"version": 1, "rounds": [{"day": "2026-12-31", "questionCount": 1, "answers": [
+                {"questionID": "a", "isCorrect": true, "answeredAt": 788918400, "topic": "history"}
+            ]}]}
+            """
+        try Data(json.utf8).write(to: folder.appending(path: "progress.json"))
+        let store = FileProgressStore(folder: folder)
+        #expect(try store.practiceAnswers().isEmpty)
+        try store.save(practised("p", true, "art"))
+        #expect(try store.records().count == 1)
+        let files = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        #expect(!files.contains { $0.hasPrefix("progress-unreadable") })
     }
 }

@@ -7,4 +7,7 @@ public protocol ProgressStore: Sendable {
     /// Every day the player has answered something in.
     func records() throws -> [RoundRecord]
     func save(_ record: RoundRecord) throws
+    /// Every answer given in practice, oldest first.
+    func practiceAnswers() throws -> [PracticeAnswer]
+    func save(_ answer: PracticeAnswer) throws
 }

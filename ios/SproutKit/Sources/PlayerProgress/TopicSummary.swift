@@ -1,4 +1,4 @@
-/// How the player does in each topic of the daily rounds.
+/// How the player does in each topic, in daily rounds and practice together.
 public struct TopicSummary: Equatable, Sendable {
     public struct Entry: Identifiable, Equatable, Sendable {
         public let topic: String
@@ -18,15 +18,16 @@ public struct TopicSummary: Equatable, Sendable {
     /// Answers saved before topics were kept. They are left out of `topics`.
     public let unknownTopicCount: Int
 
-    /// Records hold each question's first answer only, so replays never count.
-    public init(records: [RoundRecord]) {
+    /// Each question counts once, by its first answer, whether it was in a daily round or practice.
+    public init(records: [RoundRecord], practice: [PracticeAnswer] = []) {
         var counts: [String: (answered: Int, correct: Int)] = [:]
         var unknown = 0
-        for answer in records.flatMap(\.answers) {
-            guard let topic = answer.topic else {
+        for answer in CountedAnswers.merge(records: records, practice: practice) {
+            guard let name = answer.topic else {
                 unknown += 1
                 continue
             }
+            let topic = CountedAnswers.profileTopic(name)
             counts[topic, default: (0, 0)].answered += 1
             if answer.isCorrect { counts[topic, default: (0, 0)].correct += 1 }
         }
