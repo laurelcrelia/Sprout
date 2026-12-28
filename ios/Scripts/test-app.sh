@@ -22,8 +22,9 @@ done
 
 result=ios/build/app-tests.xcresult
 rm -rf "$result"
+# After a failure, Xcode would spend minutes collecting logs of the whole simulator.
 if ! xcodebuild test -quiet -project ios/Sprout.xcodeproj -scheme Sprout \
-  "${destinations[@]}" -resultBundlePath "$result"; then
+  -collect-test-diagnostics never "${destinations[@]}" -resultBundlePath "$result"; then
   # Without this, the output names the test that failed but not what went wrong.
   xcrun xcresulttool get test-results summary --path "$result" |
     jq -r '.testFailures[]? | "\(.testName): \(.failureText)"' || true

@@ -1,0 +1,32 @@
+name: Timing (temporary)
+on:
+  push:
+    branches: [claude/project-thread-jckltc]
+permissions:
+  contents: read
+jobs:
+  look:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [idle, nospotlight]
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - name: Boot and watch
+        env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          xcrun simctl help boot
+          if [ "$MODE" = nospotlight ]; then sudo mdutil -a -i off || true; fi
+          id=$(xcrun simctl create "t" "iPhone 15")
+          time xcrun simctl bootstatus "$id" -b > /dev/null
+          for i in 1 2 3 4 5 6 7 8; do
+            echo "=== round $i"; date
+            top -l 2 -s 5 -n 22 -o cpu -stats pid,command,cpu,time,mem | awk '/^Processes/{n++} n==2'
+            sleep 20
+          done
+          sysctl vm.swapusage
+          ps -Ao time,comm | sort -r | head -45
+          du -sh ~/Library/Developer/CoreSimulator/Devices/$id
+          xcrun simctl spawn "$id" launchctl list | awk '{print $3}' | tr '\n' ' '
