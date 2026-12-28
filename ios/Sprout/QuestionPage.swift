@@ -9,7 +9,7 @@ struct QuestionPage: View {
     var nextTitle = "Next question"
     /// Shows the credit that the licence of Open Trivia Database asks for, always in view.
     var showsCredit = false
-    /// Sends a report about this question. `nil` where players can't report, such as practice.
+    /// Sends a report about this question. `nil` where players can't report, such as practice questions from Open Trivia Database.
     var onReport: ((QuestionReport.Reason) async throws -> Void)?
     let onAnswer: (Bool) -> Void
     let onNext: () -> Void

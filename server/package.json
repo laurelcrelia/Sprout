@@ -8,9 +8,11 @@
   "scripts": {
     "dev": "wrangler d1 migrations apply DB --local && wrangler dev",
     "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
-    "reports": "wrangler d1 execute DB --remote --command \"SELECT q.id, count(*) AS reports, group_concat(DISTINCT r.reason) AS reasons, q.prompt FROM question_reports r JOIN questions q ON q.id = r.question_id GROUP BY q.id ORDER BY reports DESC\"",
+    "reports": "wrangler d1 execute DB --remote --command \"SELECT id, count(*) AS reports, group_concat(DISTINCT reason) AS reasons, prompt FROM (SELECT q.id AS id, r.reason AS reason, q.prompt AS prompt FROM question_reports r JOIN questions q ON q.id = r.question_id UNION ALL SELECT 'practice-' || p.id, r.reason, p.prompt FROM question_reports r JOIN practice_questions p ON p.id = r.practice_question_id) GROUP BY id ORDER BY reports DESC\"",
     "sample": "wrangler d1 migrations apply DB --local && node scripts/sample.ts",
-    "check": "wrangler types && tsc",
+    "wikidata-sample": "node scripts/wikidata-questions.ts sample",
+    "wikidata-set": "node scripts/wikidata-questions.ts full",
+    "check":"wrangler types && tsc",
     "test": "node --test"
   },
   "devDependencies": {

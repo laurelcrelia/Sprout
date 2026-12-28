@@ -1,4 +1,5 @@
 import type { Question } from "./questions.ts";
+import { BASIC_TYPES } from "./rounds.ts";
 
 /** Which Open Trivia Database categories to use, and what Sprout calls them. */
 const topics = new Map([
@@ -144,13 +145,24 @@ export async function practiceTopics(db: D1Database): Promise<string[]> {
   return results.map((row) => row.topic);
 }
 
-type Row = { id: number; topic: string; prompt: string; content: string };
+type Row = {
+  id: number;
+  topic: string;
+  prompt: string;
+  content: string;
+  type: string;
+  explanation: string;
+  source_title: string | null;
+  source_url: string | null;
+};
 type Span = { topic: string; first: number; last: number };
 
 /** How many question numbers a step looks at. Most of the time the first one is taken. */
 const LOOK_AT = 5;
 /** A safety stop: steps are only repeated for questions already had or taken. */
 const MOST_STEPS = 60;
+/** Of each ten questions, this many are map, put-in-order or guess-the-number ones, when the app can show them. */
+const VARIED_AT_ONCE = 3;
 
 /** Someone walking through the questions of a topic, from a random number up, then from the start. */
 type Walker = { span: Span; from: number; wrapped: boolean };
@@ -159,36 +171,67 @@ type Walker = { span: Span; from: number; wrapped: boolean };
  * A few random questions, from the given topics and level if there are any, otherwise from everything.
  * Questions without a level are never served for a level.
  * Questions numbered in `exclude` (the ones the player has already had) are left out.
- *
- * Only a few questions are read: each try jumps to a random number within a topic and takes the next
- * question that fits. Questions already taken are left out of later tries, so none repeats, and a small
- * topic gives all its questions.
+ * `types` are the question types the app can show. A few questions of the types besides multiple choice
+ * come with every batch, so that they aren't lost among thousands of multiple-choice questions.
  */
 export async function practiceQuestions(
   db: D1Database,
   topics: string[] = [],
   level?: string,
   exclude: number[] = [],
+  types: string[] = BASIC_TYPES,
 ): Promise<Question[]> {
-  if (topics.length === 0 && !level && exclude.length === 0) return randomQuestions(db);
   const chosen = topics.length > 0 ? [...new Set(topics)] : await practiceTopics(db);
+  const varied = types.filter((type) => !BASIC_TYPES.includes(type));
+  const skip = new Set(exclude);
+  const found: number[] = [];
+  const ask = async (want: number, kinds: string[] | null) => {
+    for (const id of await pick(db, { topics: chosen, level, skip, want, types: kinds })) {
+      skip.add(id);
+      found.push(id);
+    }
+  };
+
+  if (varied.length > 0) await ask(VARIED_AT_ONCE, varied);
+  await ask(SERVED_AT_ONCE - found.length, null);
+  // Whichever kind has run out, the other fills the batch.
+  if (varied.length > 0) await ask(SERVED_AT_ONCE - found.length, varied);
+  return questionsByNumber(db, found);
+}
+
+/**
+ * Only a few questions are read: each try jumps to a random number within a topic and takes the next
+ * question that fits. Questions already taken are left out of later tries, so none repeats, and a small
+ * topic gives all its questions. `types` is null for multiple choice, or the other types wanted.
+ */
+async function pick(
+  db: D1Database,
+  options: { topics: string[]; level?: string; skip: Set<number>; want: number; types: string[] | null },
+): Promise<number[]> {
+  const { topics, level, skip, want, types } = options;
+  if (want <= 0 || topics.length === 0) return [];
   const levelIs = level ?? null;
+  // The words must stay as they are in the index of migration 0011, or the index isn't used.
+  const kind = (n: number) =>
+    types === null
+      ? "type = 'multiple_choice'"
+      : `type <> 'multiple_choice' AND type IN (SELECT value FROM json_each(?${n}))`;
+  const kindBinds = types === null ? [] : [JSON.stringify(types)];
 
   const bounds = await db.batch<{ first: number | null; last: number | null }>(
-    chosen.map((topic) =>
+    topics.map((topic) =>
       db
         .prepare(
-          `SELECT (SELECT min(id) FROM practice_questions WHERE topic = ?1 AND (?2 IS NULL OR level = ?2)) AS first,
-                  (SELECT max(id) FROM practice_questions WHERE topic = ?1 AND (?2 IS NULL OR level = ?2)) AS last`,
+          `SELECT (SELECT min(id) FROM practice_questions WHERE topic = ?1 AND (?2 IS NULL OR level = ?2) AND ${kind(3)}) AS first,
+                  (SELECT max(id) FROM practice_questions WHERE topic = ?1 AND (?2 IS NULL OR level = ?2) AND ${kind(3)}) AS last`,
         )
-        .bind(topic, levelIs),
+        .bind(topic, levelIs, ...kindBinds),
     ),
   );
-  const spans: Span[] = chosen.flatMap((topic, i) => {
+  const spans: Span[] = topics.flatMap((topic, i) => {
     const { first, last } = bounds[i]!.results[0]!;
     return first === null || last === null ? [] : [{ topic, first, last }];
   });
-  if (spans.length === 0) return [];
 
   const weight = (span: Span) => span.last - span.first + 1;
   const pickSpan = () => {
@@ -197,11 +240,10 @@ export async function practiceQuestions(
   };
 
   // Left out in the program rather than the database, which would read the whole list again for each look.
-  const skip = new Set(exclude);
   const found = new Set<number>();
   let walkers: Walker[] = [];
-  for (let step = 0; step < MOST_STEPS && found.size < SERVED_AT_ONCE && spans.length > 0; step++) {
-    while (walkers.length < SERVED_AT_ONCE - found.size) {
+  for (let step = 0; step < MOST_STEPS && found.size < want && spans.length > 0; step++) {
+    while (walkers.length < want - found.size) {
       const span = pickSpan();
       walkers.push({ span, from: span.first + Math.floor(Math.random() * weight(span)), wrapped: false });
     }
@@ -210,9 +252,9 @@ export async function practiceQuestions(
         db
           .prepare(
             `SELECT id FROM practice_questions
-             WHERE topic = ?1 AND (?2 IS NULL OR level = ?2) AND id >= ?3 ORDER BY id LIMIT ${LOOK_AT}`,
+             WHERE topic = ?1 AND (?2 IS NULL OR level = ?2) AND id >= ?3 AND ${kind(4)} ORDER BY id LIMIT ${LOOK_AT}`,
           )
-          .bind(span.topic, levelIs, from),
+          .bind(span.topic, levelIs, from, ...kindBinds),
       ),
     );
     const next: Walker[] = [];
@@ -233,14 +275,14 @@ export async function practiceQuestions(
     });
     walkers = next.filter((walker) => spans.includes(walker.span));
   }
-  return questionsByNumber(db, [...found]);
+  return [...found];
 }
 
 async function questionsByNumber(db: D1Database, ids: number[]): Promise<Question[]> {
   if (ids.length === 0) return [];
   const { results } = await db
     .prepare(
-      `SELECT id, topic, prompt, content FROM practice_questions
+      `SELECT id, topic, prompt, content, type, explanation, source_title, source_url FROM practice_questions
        WHERE id IN (SELECT value FROM json_each(?)) ORDER BY random()`,
     )
     .bind(JSON.stringify(ids))
@@ -251,19 +293,12 @@ async function questionsByNumber(db: D1Database, ids: number[]): Promise<Questio
 function toQuestion(row: Row): Question {
   return {
     id: `practice-${row.id}`,
-    type: "multiple_choice",
+    type: row.type,
     topic: row.topic,
     prompt: row.prompt,
     content: JSON.parse(row.content),
-    explanation: "",
-    source,
+    explanation: row.explanation,
+    // Open Trivia Database's questions have neither an explanation nor a source of their own.
+    source: row.source_url ? { title: row.source_title ?? row.source_url, url: row.source_url } : source,
   };
-}
-
-/** Looks them up by number, so it stays fast however many there are. */
-async function randomQuestions(db: D1Database): Promise<Question[]> {
-  const last = (await db.prepare("SELECT max(id) AS last FROM practice_questions").first<number>("last")) ?? 0;
-  const ids = new Set<number>();
-  while (ids.size < Math.min(SERVED_AT_ONCE, last)) ids.add(1 + Math.floor(Math.random() * last));
-  return questionsByNumber(db, [...ids]);
 }

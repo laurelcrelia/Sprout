@@ -54,7 +54,15 @@ export default {
         .map((id) => id.replace(/^practice-/, ""))
         .filter((id) => /^\d{1,9}$/.test(id))
         .map(Number);
-      const questions = await practiceQuestions(env.DB, topics, level, exclude);
+      // Versions of the app that send no types get multiple choice only.
+      const types = searchParams.get("types");
+      const questions = await practiceQuestions(
+        env.DB,
+        topics,
+        level,
+        exclude,
+        types === null ? undefined : types.split(","),
+      );
       return questions.length > 0 ? json({ questions }) : problem(404, "No practice questions yet");
     }
     // Only the first version of the app uses this.

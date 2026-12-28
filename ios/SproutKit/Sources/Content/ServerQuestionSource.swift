@@ -43,7 +43,9 @@ public struct ServerQuestionSource: QuestionSource {
     public func practiceQuestions(
         topics: Set<String>, level: PracticeLevel, excluding: Set<String>
     ) async throws -> [Question] {
+        // Tells the server which question types this version can show, so it never sends one it can't.
         var address = server.appending(path: "v1/practice")
+            .appending(queryItems: [URLQueryItem(name: "types", value: Question.knownTypes.joined(separator: ","))])
         if !topics.isEmpty {
             address = address.appending(queryItems: [
                 URLQueryItem(name: "topics", value: topics.sorted().joined(separator: ","))

@@ -3,6 +3,7 @@
 [Back to the README](../README.md)
 
 - [Write real questions](#write-real-questions)
+- [Make practice questions from Wikidata](#make-practice-questions-from-wikidata)
 - [Questions players report](#questions-players-report)
 
 [How it is built](architecture.md#how-a-question-is-made) explains the checks each question has to pass.
@@ -28,6 +29,26 @@ The server uses Claude to write questions from Wikipedia articles, and checks ea
 
 The model, the number of questions a day, the spending limit and the topics are in `server/src/generation/settings.ts`.
 
+## Make practice questions from Wikidata
+
+Practice also has map, put-in-order and guess-the-number questions made from the free facts in [Wikidata](https://www.wikidata.org), with no AI and no cost. They are made once, on your Mac, not by the server. In Terminal, in the `server` folder:
+
+1. Make a sample of about 30 to look at first. It asks Wikidata for facts, which takes a few minutes, and keeps the answers in `server/.wikidata-cache` so it asks only once:
+
+   ```
+   npm run wikidata-sample
+   ```
+
+   The sample is in `server/wikidata-sample.md`, and `server/wikidata-rejected.md` says what was left out and why.
+
+2. Once the sample looks right, make the whole set. It becomes a new migration, so it goes online when the pull request is merged:
+
+   ```
+   npm run wikidata-set
+   ```
+
+The kinds of question, their wordings and what counts as well known are in `server/src/varied/kinds.ts`.
+
 ## Questions players report
 
 Players can report a question as wrong or unclear. To see the reported questions, most reported first, run this in the `server` folder (sign in with `npx wrangler login` first if asked):
@@ -43,3 +64,9 @@ npx wrangler d1 execute DB --remote --command "DELETE FROM questions WHERE id = 
 ```
 
 If the question was in a round, that round is left with one question fewer.
+
+A question with an `id` like `practice-123` is a practice question. Remove it with its number in place of `123`:
+
+```
+npx wrangler d1 execute DB --remote --command "DELETE FROM practice_questions WHERE id = 123"
+```

@@ -26,3 +26,4 @@ node_modules/
 server/worker-configuration.d.ts
 .dev.vars*
 server/sample.md
+server/.wikidata-cache/

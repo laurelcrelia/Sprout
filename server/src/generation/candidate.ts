@@ -130,7 +130,8 @@ export function findProblem(candidate: Candidate, article: Article): string | nu
   return null;
 }
 
-function numberProblem(
+/** What is wrong with a guess-the-number question, whatever its source. */
+export function numberProblem(
   candidate: Candidate,
   { value, min, max, tolerance, unit }: NumberAnswer,
 ): string | null {
@@ -149,7 +150,8 @@ function numberProblem(
   return null;
 }
 
-function placeProblem(candidate: Candidate, place: PlaceAnswer): string | null {
+/** What is wrong with a tap-the-place question, whatever its source. */
+export function placeProblem(candidate: Candidate, place: PlaceAnswer): string | null {
   const { name, latitude, longitude, toleranceKm } = place;
   if (normalize(name) === "" || name.length > 60) return "has a bad place name";
   if (![latitude, longitude, toleranceKm].every(Number.isFinite)) return "needs numbers for the place";
@@ -167,7 +169,8 @@ function placeProblem(candidate: Candidate, place: PlaceAnswer): string | null {
 const ORDER_WORDS =
   /\b(first|last|oldest|newest|earliest|latest|smallest|biggest|largest|shortest|longest|tallest|lowest|highest)\b/i;
 
-function orderProblem(candidate: Candidate, { items, quotes }: OrderAnswer): string | null {
+/** What is wrong with a put-in-order question, whatever its source. */
+export function orderProblem(candidate: Candidate, { items, quotes }: OrderAnswer): string | null {
   const normalized = items.map(normalize);
   if (items.length < 3 || items.length > 5) return "needs three to five items";
   if (normalized.some((item) => item === "")) return "has an empty item";

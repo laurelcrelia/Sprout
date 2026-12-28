@@ -35,7 +35,10 @@ struct PracticeScreen: View {
                         }
                         QuestionPage(
                             question: question, result: model.play.currentResult,
-                            showsCredit: question.isFromOpenTriviaDatabase
+                            showsCredit: question.isFromOpenTriviaDatabase,
+                            // Questions from Open Trivia Database aren't Sprout's to correct.
+                            onReport: question.isFromOpenTriviaDatabase
+                                ? nil : { try await model.report(question, reason: $0) }
                         ) {
                             model.answer(correctly: $0)
                         } onNext: {
