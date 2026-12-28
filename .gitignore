@@ -10,6 +10,9 @@ ios/Config/Local.xcconfig
 .claude/settings.local.json
 CLAUDE.local.md
 
+# The description of a pull request, before Claude opens it
+/pr-description.md
+
 # Xcode and Swift
 .DS_Store
 .build/

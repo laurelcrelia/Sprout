@@ -99,18 +99,22 @@ jobs:
             The issue, its comments and the list of open issues are at the end of this prompt. You can't look up others.
 
             You are already on the right branch, ${{ env.BRANCH }}. Nobody can answer you during this run.
-            If you must stop, say why in one comment on the issue with `gh issue comment`.
-            When you are done, commit, run `git push origin ${{ env.BRANCH }}`, and open the pull request
-            with `gh pr create`. Run each command on its own, not joined with `&&`.
+            If you must stop, say why in one comment on the issue with `gh issue comment`,
+            without lines that start with `#`, because those get the command refused.
+            When you are done, commit, run `git push origin ${{ env.BRANCH }}`, and open the pull request as step 8
+            of the skill says. You can't change its description afterwards.
+            Run each command on its own, not joined with `&&`.
             Run the tests exactly as CLAUDE.md writes them, from the repository's main folder for Swift.
 
             ${{ steps.issue.outputs.text }}
           # acceptEdits: Claude may edit files, but any command not allowed here is refused.
+          # gh pr create only takes the description from a file: Claude Code refuses it in the command itself,
+          # because of the "##" headings, and pull requests then arrived with an empty template.
           claude_args: |
             --permission-mode acceptEdits
             --model sonnet
             --max-turns 80
-            --allowedTools "Bash(npm ci),Bash(npm run check),Bash(npm test),Bash(node ios/Scripts/make-app-icon.mjs),Bash(swift test --package-path ios/SproutKit),Bash(swift test --package-path ios/SproutKit *),Bash(gh issue comment ${{ github.event.issue.number }} *),Bash(git add *),Bash(git commit *),Bash(git push origin ${{ env.BRANCH }}),Bash(gh pr create *)"
+            --allowedTools "Bash(npm ci),Bash(npm run check),Bash(npm test),Bash(node ios/Scripts/make-app-icon.mjs),Bash(swift test --package-path ios/SproutKit),Bash(swift test --package-path ios/SproutKit *),Bash(gh issue comment ${{ github.event.issue.number }} *),Bash(git add *),Bash(git commit *),Bash(git push origin ${{ env.BRANCH }}),Bash(gh pr create --title * --body-file pr-description.md)"
 
       - name: List the commands that were refused
         if: ${{ always() && steps.claude.outputs.execution_file != '' }}
