@@ -1,0 +1,49 @@
+name: Timing (temporary)
+on:
+  push:
+    branches: [claude/project-thread-jckltc]
+permissions:
+  contents: read
+jobs:
+  time:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [plain, novideo, noanim]
+        n: [1, 2]
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Variant
+        env:
+          V: ${{ matrix.variant }}
+        run: |
+          S=ios/Sprout.xcodeproj/xcshareddata/xcschemes/Sprout.xcscheme
+          if [ "$V" != plain ]; then
+            perl -0pi -e 's/<TestAction\n/<TestAction\n      preferredScreenCaptureFormat = "screenshots"\n/' $S
+          fi
+          if [ "$V" = noanim ]; then
+            perl -0pi -e 's/import SwiftUI|import PlayerProgress/import PlayerProgress\nimport UIKit/; s/(else \{ return nil \})/$1\n        UIView.setAnimationsEnabled(false)/' ios/Sprout/AppTestSetup.swift
+          fi
+          git diff
+          sysctl -n hw.ncpu machdep.cpu.brand_string
+      - name: Boot started
+        run: |
+          id=$(xcrun simctl create "Sprout tests iPhone 15" "iPhone 15")
+          echo "ID=$id" >> "$GITHUB_ENV"
+          nohup xcrun simctl boot "$id" > /dev/null 2>&1 &
+      - name: Build
+        run: xcodebuild build-for-testing -quiet -project ios/Sprout.xcodeproj -scheme Sprout -destination "id=$ID"
+      - name: Wait for boot
+        run: xcrun simctl bootstatus "$ID"
+      - name: Test
+        run: xcodebuild test-without-building -project ios/Sprout.xcodeproj -scheme Sprout -destination "id=$ID" -resultBundlePath r.xcresult 2>&1 | grep -E "^ *t = |Test Case|error:|passed|failed"
+      - name: Export
+        if: always()
+        run: |
+          xcrun xcresulttool export attachments --path r.xcresult --output-path out
+          cat out/manifest.json; ls -la out
+          xcrun xcresulttool get test-results summary --path r.xcresult
