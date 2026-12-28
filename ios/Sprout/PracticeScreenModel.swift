@@ -162,6 +162,10 @@ final class PracticeScreenModel {
         }
     }
 
+    func report(_ question: Question, reason: QuestionReport.Reason) async throws {
+        try await source.send(QuestionReport(questionId: question.id, reason: reason))
+    }
+
     func moveOn() async {
         play.moveOn()
         await loadIfNeeded()
