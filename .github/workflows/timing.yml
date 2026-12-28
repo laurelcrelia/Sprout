@@ -1,0 +1,39 @@
+name: Timing (temporary)
+on:
+  push:
+    branches: [claude/project-thread-jckltc]
+permissions:
+  contents: read
+jobs:
+  services:
+    name: services ${{ matrix.variant }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {variant: B, services: "PosterBoard chronod apsd mobileassetd assistantd siriactionsd searchd healthd healthappd photoanalysisd mediaanalysisd"}
+          - {variant: C, services: "PosterBoard chronod apsd diagnosticd mobileassetd assistantd siriactionsd searchd healthd healthappd photoanalysisd mediaanalysisd assistant_service assistant_cdmd siriknowledged siriinferenced sirittsd corespeechd siri.context.service spotlightknowledged spotlightknowledged.updater corespotlightservice suggestd parsecd parsec-fbf proactiveeventtrackerd intelligenceplatformd intelligencecontextd intelligenceflowd intelligencetasksd knowledgeconstructiond generativeexperiencesd modelcatalogd modelmanagerd mlhostd mlruntimed triald geoanalyticsd imageplaygroundd mediaanalysisd.service mediastream.mstreamd fitcore fitcore.session fitnesscoachingd fitnessintelligenced activityawardsd activitysharingd sleepd amsengagementd amsondevicestoraged amsaccountsd jetpackassetd newsd weatherd tipsd gamed nanoregistryd nanoregistrylaunchd nanotimekitcompaniond nanobackupd callintelligenced"}
+          - {variant: D, services: "PosterBoard chronod apsd mobileassetd MobileAsset.ManifestStorageService assetsubscriptiond assistantd assistant_service assistant_cdmd siriactionsd siriknowledged siriinferenced sirittsd corespeechd siri.context.service searchd spotlightknowledged spotlightknowledged.updater corespotlightservice suggestd parsecd parsec-fbf proactiveeventtrackerd intelligenceplatformd intelligencecontextd intelligenceflowd intelligencetasksd knowledgeconstructiond generativeexperiencesd modelcatalogd modelmanagerd mlhostd mlruntimed triald geoanalyticsd imageplaygroundd photoanalysisd mediaanalysisd mediaanalysisd.service assetsd assetsd.nebulad cloudphotod photosface mediastream.mstreamd healthd healthappd healthrecordsd healtheventsd healthcontentd finhealthd fitcore fitcore.session fitnesscoachingd fitnessintelligenced activityawardsd activitysharingd sleepd amsengagementd amsondevicestoraged amsaccountsd appstored appstorecomponentsd itunesstored itunescloudd storekitd managedappdistributiond jetpackassetd musicd merchantd financed passd email.maild icloudmailagent remindd calaccessd exchangesyncd newsd weatherd tipsd gamed homed homeeventsd bookdatastored voicebankingd translationd nanoregistryd nanoregistrylaunchd nanotimekitcompaniond nanobackupd companiond rapportd sharingd telephonyutilities.callservicesd callintelligenced cloudd bird biomesyncd syncdefaultsd ScreenTimeAgent familycircled followupd findmy.findmylocated"}
+    runs-on: xcode-27
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test
+        timeout-minutes: 8
+        env:
+          SERVICES: ${{ matrix.services }}
+        run: |
+          perl -0pi -e 's/unused_services=\(.*?\n\)/unused_services=($ENV{SERVICES})/s' ios/Scripts/test-app.sh
+          grep -n '^unused_services' ios/Scripts/test-app.sh
+          sed -i '' 's/ -quiet / /' ios/Scripts/test-app.sh
+          ios/Scripts/test-app.sh "iPhone 15" 2>&1 | grep --line-buffered -E "Test Case|error|Testing|passed|failed|BUILD|Launch" | while read -r l; do echo "$(date +%T) $l"; done
+      - name: Look
+        if: always()
+        timeout-minutes: 2
+        run: |
+          uptime
+          xcrun simctl list devices | grep "Sprout tests"
+          ps -Ao time,comm | sort -r | sed 's|/private/var/run.*RuntimeRoot|SIM|' | head -20
+          (xcrun simctl bootstatus "Sprout tests iPhone 15" -d & p=$!; sleep 20; kill $p) || true

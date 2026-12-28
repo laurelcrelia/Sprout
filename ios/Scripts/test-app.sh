@@ -15,23 +15,8 @@ fi
 # start. The simulator reads the list from this file, which Apple does not document: if it ever stops
 # working, the tests only get slower.
 unused_services=(
-  PosterBoard chronod apsd diagnosticd mobileassetd MobileAsset.ManifestStorageService assetsubscriptiond
-  assistantd assistant_service assistant_cdmd siriactionsd siriknowledged siriinferenced
-  sirittsd corespeechd siri.context.service searchd spotlightknowledged
-  spotlightknowledged.updater corespotlightservice suggestd parsecd parsec-fbf
-  proactiveeventtrackerd intelligenceplatformd intelligencecontextd intelligenceflowd
-  intelligencetasksd knowledgeconstructiond generativeexperiencesd modelcatalogd modelmanagerd
-  mlhostd mlruntimed triald geoanalyticsd imageplaygroundd photoanalysisd mediaanalysisd
-  mediaanalysisd.service assetsd assetsd.nebulad cloudphotod photosface mediastream.mstreamd
-  healthd healthappd healthrecordsd healtheventsd healthcontentd finhealthd fitcore
-  fitcore.session fitnesscoachingd fitnessintelligenced activityawardsd activitysharingd sleepd
-  amsengagementd amsondevicestoraged amsaccountsd appstored appstorecomponentsd itunesstored
-  itunescloudd storekitd managedappdistributiond jetpackassetd musicd merchantd financed passd
-  email.maild icloudmailagent remindd calaccessd exchangesyncd newsd weatherd tipsd gamed homed
-  homeeventsd bookdatastored voicebankingd translationd nanoregistryd nanoregistrylaunchd
-  nanotimekitcompaniond nanobackupd companiond rapportd sharingd
-  telephonyutilities.callservicesd callintelligenced cloudd bird biomesyncd syncdefaultsd
-  ScreenTimeAgent familycircled followupd findmy.findmylocated
+  PosterBoard chronod apsd diagnosticd mobileassetd assistantd siriactionsd searchd healthd
+  healthappd photoanalysisd mediaanalysisd
 )
 turn_off_unused_services() {
   local folder="/private/var/tmp/com.apple.CoreSimulator.SimDevice.$1"
