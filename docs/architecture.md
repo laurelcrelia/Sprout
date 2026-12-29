@@ -27,7 +27,7 @@ Every hour the server checks whether tomorrow's round is ready. If it isn't, it 
 
 The database records what each run kept, rejected and cost. A run only starts if it fits within the daily spending limit in `server/src/generation/settings.ts`.
 
-Each round has five questions from at least three topics, and is prepared a day ahead because the day starts earlier in some time zones. Practice questions come from [Open Trivia Database](https://opentdb.com) and are kept apart from Sprout's own.
+Each round has five questions from at least three topics, and is prepared a day ahead because the day starts earlier in some time zones. Its questions come from five different articles, unless the round would be late without a second one from the same article. App versions that can't show a question's type get one from an earlier round instead. Practice questions come from [Open Trivia Database](https://opentdb.com) and are kept apart from Sprout's own.
 
 ## Choices behind it
 

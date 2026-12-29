@@ -85,7 +85,8 @@ export default {
       ai: new Claude(env.ANTHROPIC_API_KEY, settings.model),
       settings,
     });
-    await planRounds(env.DB); // So the new questions don't wait another hour.
+    // So the new questions don't wait another hour.
+    await planRounds(env.DB, new Date(), outcome === "spending limit reached");
     const log = outcome.startsWith("failed") ? console.error : console.log;
     log(`Writing questions: ${outcome}`);
   },

@@ -63,30 +63,55 @@ test("mixes at least three topics, even when one has the most questions", async 
   assert.deepEqual(topics, ["history", "geography", "culture", "history", "culture"]);
 });
 
-test("never puts two questions from one article in a round, and saves the second for a later day", async () => {
-  const from = (title: string) => ({ source: { title, url: "https://example.org" } });
+const from = (title: string) => ({ source: { title, url: "https://example.org" } });
+const articles = (round: Round) => round.questions.map((question) => question.source.title).sort();
+
+test("tomorrow's round waits for five articles, and saves an article's second question for later", async () => {
+  await saveTopics("history", "geography", "culture", "history", "geography"); // For today.
   await save({ topic: "history", ...from("A") });
   await save({ topic: "history", ...from("A") });
   await save({ topic: "geography", ...from("B") });
   await save({ topic: "culture", ...from("C") });
   await save({ topic: "culture", ...from("D") });
   assert.equal(await planRounds(platform.env.DB, now), false);
-  assert.equal((await get("2026-12-31")).status, 404);
   await save({ topic: "geography", ...from("E") });
+  assert.equal(await planRounds(platform.env.DB, now), true);
+  assert.deepEqual(articles(await round("2027-01-01")), ["A", "B", "C", "D", "E"]);
+});
+
+test("uses an article's second question when no more can be written today, and only as many as needed", async () => {
+  await saveTopics("history", "geography", "culture", "history", "geography"); // For today.
+  await save({ topic: "history", ...from("A") });
+  await save({ topic: "history", ...from("A") });
+  await save({ topic: "culture", ...from("C") });
+  await save({ topic: "culture", ...from("C") });
+  await save({ topic: "geography", ...from("B") });
+  await save({ topic: "geography", ...from("E") });
+  assert.equal(await planRounds(platform.env.DB, now), false);
+  assert.equal(await planRounds(platform.env.DB, now, true), true);
+  assert.deepEqual(articles(await round("2027-01-01")), ["A", "A", "B", "C", "E"]);
+});
+
+test("doesn't keep today's round waiting for a fifth article", async () => {
+  await save({ topic: "history", ...from("A") });
+  await save({ topic: "history", ...from("A") });
+  await saveTopics("geography", "culture", "geography");
   await planRounds(platform.env.DB, now);
-  const today = await round("2026-12-31");
-  assert.deepEqual(
-    today.questions.map((question) => question.source.title).sort(),
-    ["A", "B", "C", "D", "E"],
-  );
-  // The second question from article A is still waiting for tomorrow.
-  for (const [topic, title] of [["geography", "F"], ["culture", "G"], ["history", "H"], ["culture", "I"]] as const) {
-    await save({ topic, ...from(title) });
-  }
-  await planRounds(platform.env.DB, now);
-  const tomorrow = await round("2027-01-01");
-  assert.equal(tomorrow.questions.length, 5);
-  assert.equal(new Set(tomorrow.questions.map((question) => question.source.title)).size, 5);
+  assert.equal((await round("2026-12-31")).questions.length, 5);
+});
+
+test("the schedule finishes tomorrow's round from what there is once the spending limit is reached", async () => {
+  mock.method(globalThis, "fetch", async () => Response.json({ response_code: 0, results: [] }));
+  await saveTopics("history", "geography", "culture", "history", "geography"); // For today.
+  await save({ topic: "history", ...from("A") });
+  await save({ topic: "history", ...from("A") });
+  await saveTopics("geography", "culture", "geography");
+  await platform.env.DB.prepare("UPDATE generation_runs SET cost_usd = 9").run();
+  await worker.scheduled({} as any, { DB: platform.env.DB, ANTHROPIC_API_KEY: "test" } as any);
+  const { count } = (await platform.env.DB.prepare(
+    "SELECT count(DISTINCT day) AS count FROM round_questions",
+  ).first<{ count: number }>())!;
+  assert.equal(count, 2);
 });
 
 test("makes no round from too few topics or questions", async () => {
@@ -178,42 +203,54 @@ async function saveNew(id: string, topic: string, type: string, content: unknown
     .run();
 }
 
-test("older versions get five multiple-choice questions, newer ones the map and order questions", async () => {
-  await saveNew("map", "geography", "map_tap", { placeName: "Cairo", latitude: 30, longitude: 31, toleranceKm: 300 });
-  await saveNew("order", "history", "put_in_order", { items: ["A", "B", "C"] });
+const newTypes = "multiple_choice,map_tap,put_in_order";
+const cairo = { placeName: "Cairo", latitude: 30, longitude: 31, toleranceKm: 300 };
+
+test("older versions get questions from earlier rounds instead of the types they can't show", async () => {
   await saveTopics("history", "geography", "culture", "history", "geography");
-  await saveTopics("culture", "history", "geography");
+  await planRounds(platform.env.DB, now);
+  const earlier = (await round("2026-12-31")).questions.map((question) => question.id);
+  await saveNew("map", "geography", "map_tap", cairo);
+  await saveNew("order", "history", "put_in_order", { items: ["A", "B", "C"] });
+  await saveTopics("culture", "history", "geography", "culture");
   await planRounds(platform.env.DB, now);
 
-  const oldApp = (await round("2026-12-31")).questions;
-  assert.equal(oldApp.length, 5);
-  assert.ok(oldApp.every((question) => question.type === "multiple_choice"));
-
-  const newApp = (await (await getTypes("2026-12-31", "multiple_choice,map_tap,put_in_order")).json()) as Round;
+  const newApp = (await (await getTypes("2027-01-01", newTypes)).json()) as Round;
   assert.equal(newApp.questions.length, 5);
-  assert.deepEqual(
-    newApp.questions.map((question) => question.type).filter((type) => type !== "multiple_choice").sort(),
-    ["map_tap", "put_in_order"],
-  );
-  // A version that knows only maps gets a stand-in for the order question.
-  const mapsOnly = (await (await getTypes("2026-12-31", "multiple_choice,map_tap")).json()) as Round;
+  assert.ok(newApp.questions.every((question) => !earlier.includes(question.id)));
+  assert.equal(newApp.questions.filter((question) => question.type !== "multiple_choice").length, 2);
+
+  const oldApp = (await round("2027-01-01")).questions;
+  assert.ok(oldApp.every((question) => question.type === "multiple_choice"));
+  assert.equal(new Set(oldApp.map((question) => question.id)).size, 5);
+  assert.equal(oldApp.filter((question) => earlier.includes(question.id)).length, 2);
+  // Someone who opens the round again gets the same questions.
+  assert.deepEqual((await round("2027-01-01")).questions, oldApp);
+
+  // A version that knows only maps gets one for the order question.
+  const mapsOnly = (await (await getTypes("2027-01-01", "multiple_choice,map_tap")).json()) as Round;
   assert.equal(mapsOnly.questions.length, 5);
   assert.deepEqual(
     mapsOnly.questions.map((question) => question.type).filter((type) => type !== "multiple_choice"),
     ["map_tap"],
   );
+  // No new question was used up for this.
+  assert.equal(await platform.env.DB.prepare("SELECT count(*) AS n FROM round_questions").first("n"), 10);
 });
 
-test("leaves out a question an older version can't show when there is no stand-in", async () => {
-  await saveNew("map", "geography", "map_tap", { placeName: "Cairo", latitude: 30, longitude: 31, toleranceKm: 300 });
+test("rounds that were given a stand-in earlier keep it", async () => {
+  await saveNew("map", "geography", "map_tap", cairo);
   await saveTopics("history", "culture", "history", "culture");
   await planRounds(platform.env.DB, now);
+  // Nothing has been played before this round, so there is nothing to put in its place.
   assert.equal((await round("2026-12-31")).questions.length, 4);
-  assert.equal((await (await getTypes("2026-12-31", "multiple_choice,map_tap")).json() as Round).questions.length, 5);
-  // Spare questions arriving later become the stand-in.
-  await saveTopics("history", "geography");
-  await planRounds(platform.env.DB, now);
-  assert.equal((await round("2026-12-31")).questions.length, 5);
+  await save({ id: "stand-in" });
+  await platform.env.DB.prepare(
+    `INSERT INTO round_questions (day, position, question_id, stand_in_for)
+     SELECT day, 100 + position, 'stand-in', position FROM round_questions WHERE question_id = 'map'`,
+  ).run();
+  assert.ok((await round("2026-12-31")).questions.some((question) => question.id === "stand-in"));
+  assert.equal(((await (await getTypes("2026-12-31", newTypes)).json()) as Round).questions.length, 5);
 });
 
 test("refuses days that aren't written as a date", async () => {
